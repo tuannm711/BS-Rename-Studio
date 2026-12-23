@@ -189,5 +189,5 @@ New entries are in English (project rule 2).
 
 ### L-34 · A cloud session can push branches but not tags
 - **Problem:** `git push origin v0.1.0` from a Claude Code cloud session failed with `HTTP 403` and "Everything up-to-date", although pushing `develop` and `main` worked. The last line looks like success; `git ls-remote --tags origin` shows that the tag is not there.
-- **Fix:** the project owner creates the tag on the green `main` commit, from their own machine or from GitHub's *Releases → Draft a new release* page, or approves the session doing it.
+- **Fix:** the project owner creates the tag on the green `main` commit, from their own machine or from GitHub's *Releases → Draft a new release* page, which `release.yml` then fills with files and notes. The GitHub API refuses the session too (`HTTP 403`), even with the owner's approval.
 - **Lesson:** plan the tag as the owner's step, and check the remote after a push instead of trusting its last line.
