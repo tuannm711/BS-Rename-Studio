@@ -104,3 +104,20 @@ Tên hàm trong `theme.rs` khớp tên thành phần Figma:
 | Steps | `steps` (trình hướng dẫn Ghép Excel) |
 
 Khi thêm thành phần mới, vẽ trong section `Thành phần` trước, rồi thêm hàm cùng tên vào `theme.rs`.
+
+## Sizes and window frame (v0.1)
+
+These differ from the Figma file and win over it. They live in `crates/srs-app/src/theme.rs`.
+
+| Element | Size |
+|---|---|
+| Text fields, drop-downs, number boxes, buttons (`CONTROL_H`) | 32 px high, corners 6 px, text in the middle |
+| Main button across a panel (`theme::wide`) | 36 px high, text centred |
+| Choices and insert buttons (`theme::choices`, `choice_row`, `tokens`) | 32 px high, corners 6 px, all of a group equally wide; in a panel they fill its width |
+| Badges | 20 px high, whatever the row height is |
+| Number boxes | 76 px wide |
+| Placeholders | colour `text3`, never the colour of a value |
+
+- The window has no Windows frame. `titlebar.rs` draws minimise, maximise and close, moves the window, and resizes it by its edges. Windows 11 adds the round corners and the shadow.
+- Scroll bars have a strip of their own next to the cards.
+- Messages appear at the bottom right of the list, not on top of the side panel.

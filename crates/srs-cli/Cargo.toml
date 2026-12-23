@@ -1,0 +1,21 @@
+[package]
+name = "srs-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "srs"
+path = "src/main.rs"
+
+[dependencies]
+srs-core = { path = "../srs-core" }
+serde_json = "1"
+ctrlc = "3"
+
+[dev-dependencies]
+tempfile = "3"
+
+# Icon and version information in the exe (needs rc.exe, so MSVC only; see build.rs)
+[target.'cfg(windows)'.build-dependencies]
+winresource = { version = "0.1", default-features = false }

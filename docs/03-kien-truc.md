@@ -16,9 +16,10 @@
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Cargo workspace** có 2 crate.
-  - `srs-core` chứa toàn bộ logic quyết định *tên gì* và *đổi thế nào*, kèm 70 test.
+- **Cargo workspace** có 3 crate.
+  - `srs-core` chứa toàn bộ logic quyết định *tên gì* và *đổi thế nào*, kèm test.
   - `srs-app` chỉ có giao diện và điều phối luồng.
+  - `srs-cli` là dòng lệnh `srs`, chỉ phụ thuộc `srs-core`.
 - **Xem trước và thực hiện dùng chung một pipeline** (`preview::compute` → `plan::build_plan`), nên không thể xảy ra chuyện "xem một đằng, đổi một nẻo".
 
 ## 2. Vì sao chọn công nghệ này
@@ -75,7 +76,7 @@ Số đo thực tế (bản release, 20.000 file trong 40 thư mục):
    - Chuỗi A→B, B→C được chạy từ **đầu tự do** (C trước).
    - Vòng (A↔B), hoán đổi và đổi chỉ hoa/thường đi qua **tên tạm** `.srs-stage-{tag}-{n}`.
    - Thư mục được xử lý **từ sâu nhất ra ngoài**.
-4. **Ngay trước khi chạy** (`jobs::rename`):
+4. **Ngay trước khi chạy** (`batch::prepare`, dùng chung cho ứng dụng và dòng lệnh):
    - kiểm tra file có đang bị khoá không (`fsops::is_locked`);
    - kiểm tra lại toàn bộ;
    - chụp **định danh** của từng file: File ID (volume serial + file index) cộng kích thước và thời gian sửa lúc quét.
@@ -97,6 +98,32 @@ Số đo thực tế (bản release, 20.000 file trong 40 thư mục):
    - Vị trí của file được tính qua cả chuỗi: lần tiếp tục đưa file tới tên mới, lần hoàn tác đưa về tên cũ.
    - **Hoàn tác lần gốc sẽ hoàn tác cả chuỗi.** Lần tiếp tục không tự hoàn tác riêng được; màn Lịch sử hướng người dùng về lần gốc. Nhờ vậy không có hai lần hoàn tác tranh nhau cùng một file.
 
+### 4.1. Moving files into folders
+
+- The `MoveTo` rule yields folder levels. Only `\` and `/` typed in the template separate levels;
+  the same characters inside metadata are replaced, so data cannot create folders.
+- `..`, absolute paths, links in the destination, another drive and invalid folder names are
+  errors in the preview.
+- The plan looks for chains and cycles across the whole batch, not per folder. Creating or removing
+  folders are steps in units of their own (`UnitKind::Folder`), journalled like any other step.
+- The journal says whether this run made a folder (`Made`) or found it (`Existed`). Undo removes only
+  folders it made, and only with `remove_dir`, which refuses a folder that holds anything.
+- Undo follows files whose folder was renamed later in the same run.
+
+### 4.2. One run at a time
+
+`lock.rs` holds an exclusive lock on `journal\.lock` for the length of a run. Windows releases it
+when the process ends, however it ends, so there is no stale lock. A journal without `End` is a run
+*in progress* while the lock is held, and *interrupted* otherwise.
+
+### 4.3. One window per selection
+
+Explorer starts one process per selected file. The first one creates a named pipe
+(`FILE_FLAG_FIRST_PIPE_INSTANCE`) and opens the window; the others send their path through it and
+exit. The pipe belongs to one user and session, refuses remote clients and accepts absolute paths
+only; the client checks that the server runs as the same user. If nobody answers in 15 seconds, the
+process opens its own window, so a file is never dropped silently.
+
 ## 5. Bản đồ mã nguồn
 
 ### `crates/srs-core/src`
@@ -107,7 +134,7 @@ Số đo thực tế (bản release, 20.000 file trong 40 thư mục):
 | `names.rs` | Quy tắc tên Windows, so sánh không phân biệt hoa/thường (`fold`, `fold_path`) |
 | `template.rs` | Parser và trình đánh giá mẫu tên (AST, không thực thi gì) |
 | `metadata/` | `exif_img`, `audio`, `video` (MP4/MOV, MKV, AVI tự đọc), `pdf`, `office`, cùng trường hệ thống file |
-| `rules.rs` | 9 loại quy tắc, điều kiện, pipeline kèm truy vết |
+| `rules.rs` | 10 loại quy tắc, điều kiện, pipeline kèm truy vết |
 | `mapping.rs` | Đọc CSV/Excel, ghép chính xác, trạng thái từng dòng, xuất báo cáo |
 | `preview.rs` | Một hàm `compute` cho mọi nguồn tên |
 | `plan.rs` | Kiểm tra lô, lập kế hoạch an toàn |
@@ -115,8 +142,12 @@ Số đo thực tế (bản release, 20.000 file trong 40 thư mục):
 | `journal.rs` | Định dạng nhật ký JSONL, fsync |
 | `exec.rs` | Bộ thực thi có hoàn lại theo đơn vị |
 | `history.rs` | Liệt kê lần chạy, vị trí file (kể cả sau hoàn tác), đối chiếu, hoàn tác, tiếp tục, dọn nhật ký |
+| `batch.rs` | Final check before a run: locked files, identities, a second validation; shared by the app and `srs` |
+| `lock.rs` | One run at a time |
+| `lang.rs` | Language switch and `tr(vi, en)` for the whole process |
+| `thumb.rs` | Small pictures from the EXIF preview or the file, with size limits |
 | `scan.rs` | Quét thư mục (không theo link), có thể dừng |
-| `preset.rs` | 14 mẫu có sẵn, mẫu người dùng (JSON, ghi nguyên tử) |
+| `preset.rs` | 16 mẫu có sẵn, mẫu người dùng (JSON, ghi nguyên tử) |
 | `settings.rs`, `workspace.rs` | Cài đặt và tệp `.srsw` |
 | `testdata.rs` | JPEG mẫu có EXIF cho test và `examples/make_demo.rs` |
 
@@ -128,9 +159,18 @@ Số đo thực tế (bản release, 20.000 file trong 40 thư mục):
 | `app.rs` | State `App`, điều hướng, thanh trên/dưới, bảng file dùng chung, poll, phím tắt |
 | `jobs.rs` | Mọi việc nền và `Msg` |
 | `theme.rs` | Bảng màu, font, widget theo Figma |
-| `i18n.rs` | `tr(vi, en)`, định dạng số |
+| `i18n.rs` | Định dạng số; `tr(vi, en)` nằm ở `srs_core::lang` |
+| `explorer.rs` | Registers the right-click menu in `HKCU` |
+| `handover.rs` | Named pipe that gathers one selection in one window |
+| `titlebar.rs` | The window's own title bar: moving, resizing, minimise, maximise, close |
+| `update.rs` | One-click update: version check, download, SHA-256, installer or exchange of the exe. WinHTTP and BCrypt of Windows, no library |
+| `thumbs.rs` | Two worker threads and a cache of 256 thumbnails |
 | `screens/*` | Mỗi màn hình một file, cộng `dialogs.rs` và `rule_edit.rs` |
 | `shot.rs` | Kịch bản chạy giao diện tự động và chụp ảnh (chỉ bật khi có biến môi trường) |
+
+### `crates/srs-cli/src`
+
+`args.rs` parses the arguments; `main.rs` runs `preview`, `rename`, `history` and `undo`.
 
 ## 6. Dữ liệu lưu trên máy
 
@@ -141,5 +181,9 @@ Số đo thực tế (bản release, 20.000 file trong 40 thư mục):
 | `settings.json` | Cài đặt (ghi nguyên tử) |
 | `presets\*.json` | Mẫu của người dùng (`schema_version` = 1) |
 | `journal\run-YYYYMMDD-HHMMSS-xxxx.jsonl` | Một tệp cho mỗi lần chạy |
+| `journal\.lock` | Held while a run changes files, or while an update is being installed |
+| `update\` | The downloaded installer; removed by the next start |
+
+Formats: [11-file-formats.md](11-file-formats.md).
 
 Nhật ký cũ hơn số ngày cài đặt (mặc định 90) được dọn tự động. Nhật ký của lần chạy **bị gián đoạn thì không bao giờ bị xoá tự động**.

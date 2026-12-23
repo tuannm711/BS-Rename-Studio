@@ -8,6 +8,7 @@ use eframe::egui::{self, Align, CornerRadius, Layout, Margin, RichText, Stroke};
 use egui_extras::{Column, TableBuilder};
 use srs_core::history::{self, Location, RunInfo, RunStatus};
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 use srs_core::journal::{Reconciled, RunKind};
 
@@ -18,6 +19,7 @@ fn status_tone(s: RunStatus) -> Tone {
         RunStatus::Cancelled => Tone::Neutral,
         RunStatus::Interrupted => Tone::Err,
         RunStatus::Reconciled => Tone::Temp,
+        RunStatus::InProgress => Tone::Accent,
     }
 }
 
@@ -36,6 +38,14 @@ fn when(created: &str) -> String {
 impl App {
     pub fn ui_history(&mut self, ctx: &egui::Context) {
         let p = pal();
+        // A run of another window: look again every other second until it is done.
+        if self.hist.runs.first().is_some_and(|r| r.status() == RunStatus::InProgress) && !self.hist.loading {
+            let wait = std::time::Duration::from_secs(2);
+            if self.hist.loaded.is_none_or(|t| t.elapsed() >= wait) {
+                self.load_history();
+            }
+            ctx.request_repaint_after(wait);
+        }
         egui::SidePanel::left("hist_list").exact_width(370.0).resizable(false).frame(central_frame()).show(ctx, |ui| {
             ui.horizontal(|ui| {
                 theme::h1(ui, tr("Lịch sử", "History"));
@@ -60,7 +70,7 @@ impl App {
                 });
             }
             let mut pick = None;
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            theme::main_scroll(ui, |ui| {
                 for (i, r) in self.hist.runs.iter().enumerate() {
                     let sel = self.hist.selected == Some(i);
                     let st = r.status();
@@ -77,9 +87,7 @@ impl App {
                                     RunKind::Undo => 5,
                                     RunKind::Resume => 3,
                                 });
-                                theme::soft_card(tb).inner_margin(Margin::same(6)).show(ui, |ui| {
-                                    ui.label(theme::icon(if r.header.kind == RunKind::Undo { ic::UNDO } else { ic::PLAY }, 12.0, tf));
-                                });
+                                theme::icon_tile(ui, tb, tf, if r.header.kind == RunKind::Undo { ic::UNDO } else { ic::PLAY }, 28.0);
                                 ui.vertical(|ui| {
                                     ui.spacing_mut().item_spacing.y = 1.0;
                                     ui.add(egui::Label::new(theme::semi(&r.header.label).size(13.5)).truncate());
@@ -126,12 +134,26 @@ impl App {
             }
             ui.add_space(8.0);
             let (moved, original, other) = v.counts;
-            ui.horizontal_wrapped(|ui| {
-                theme::stat(ui, &num(moved), tr("ở tên mới", "at new name"), Tone::Ok, 120.0);
-                theme::stat(ui, &num(original), tr("ở tên cũ", "at old name"), Tone::Neutral, 120.0);
-                theme::stat(ui, &num(other), tr("tên tạm / chưa rõ", "temp / unknown"), if other > 0 { Tone::Err } else { Tone::Neutral }, 120.0);
+            ui.horizontal(|ui| {
+                let w = ((ui.available_width() - 2.0 * ui.spacing().item_spacing.x) / 3.0 - 24.0).min(120.0);
+                theme::stat(ui, &num(moved), tr("ở tên mới", "at new name"), Tone::Ok, w);
+                theme::stat(ui, &num(original), tr("ở tên cũ", "at old name"), Tone::Neutral, w);
+                theme::stat(ui, &num(other), tr("tên tạm / chưa rõ", "temp / unknown"), if other > 0 { Tone::Err } else { Tone::Neutral }, w);
             });
             ui.add_space(8.0);
+            if st == RunStatus::InProgress {
+                theme::soft_card(Tone::Accent.colors().0).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        ui.add(egui::Spinner::new().size(14.0));
+                        ui.label(RichText::new(tr(
+                            "Lần chạy này đang được thực hiện ở một cửa sổ khác. Hoàn tác, tiếp tục và đối chiếu dùng được khi chạy xong.",
+                            "Another window is executing this run. Undo, resume and the disk check are available when it is done.",
+                        )).size(12.5));
+                    });
+                });
+                ui.add_space(6.0);
+            }
             if run.needs_reconcile() {
                 theme::soft_card(Tone::Err.colors().0).show(ui, |ui| {
                     ui.set_width(ui.available_width());
@@ -178,13 +200,14 @@ impl App {
                     ui.add_space(6.0);
                 }
             }
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 let (moved, other) = { let c = run.counts(); (c.0, c.2) };
-                let can_undo = run.header.kind != RunKind::Resume && !run.needs_reconcile() && run.undone_by.is_none() && moved + other > 0 && !self.hist.preparing && self.exec.is_none();
+                let idle = !run.needs_reconcile() && st != RunStatus::InProgress && !self.hist.preparing && self.exec.is_none();
+                let can_undo = idle && run.header.kind != RunKind::Resume && run.undone_by.is_none() && moved + other > 0;
                 if ui.add_enabled(can_undo, theme::primary_icon(ic::UNDO, tr("Hoàn tác lần chạy", "Undo this run"))).clicked() {
                     self.request_undo((*run).clone(), false);
                 }
-                let can_resume = !run.needs_reconcile() && run.header.kind != RunKind::Undo && run.undone_by.is_none() && run.resumed_by.is_none() && original + other > 0 && st != RunStatus::Completed && !self.hist.preparing && self.exec.is_none();
+                let can_resume = idle && run.header.kind != RunKind::Undo && run.undone_by.is_none() && run.resumed_by.is_none() && original + other > 0 && st != RunStatus::Completed;
                 if ui.add_enabled(can_resume, theme::icon_text(ic::PLAY, tr("Tiếp tục phần còn lại", "Resume the rest"))).clicked() {
                     self.request_undo((*run).clone(), true);
                 }
@@ -208,6 +231,12 @@ impl App {
             if let Some(u) = &run.undone_by {
                 ui.label(theme::muted(format!("{} {u}", tr("Đã được hoàn tác bởi", "Undone by"))));
             }
+            for (dirs, vi, en) in [(&v.created, "Đã tạo {} thư mục", "Created {} folders"), (&v.kept, "Giữ lại {} thư mục vì còn chứa file khác", "Kept {} folders because they hold other files")] {
+                if !dirs.is_empty() {
+                    let list = dirs.iter().take(20).map(|d| d.display().to_string()).collect::<Vec<_>>().join("\n");
+                    ui.label(theme::muted(tr(vi, en).replace("{}", &num(dirs.len())))).on_hover_text(list);
+                }
+            }
             ui.add_space(8.0);
             theme::card().inner_margin(Margin::same(6)).show(ui, |ui| {
                 ui.set_min_size(ui.available_size());
@@ -216,9 +245,9 @@ impl App {
                 TableBuilder::new(ui)
                     .id_salt("hist_items")
                     .cell_layout(Layout::left_to_right(Align::Center))
-                    .column(Column::remainder().at_least(140.0).clip(true))
+                    .column(Column::remainder().at_least(100.0).clip(true))
                     .column(Column::exact(20.0))
-                    .column(Column::remainder().at_least(140.0).clip(true))
+                    .column(Column::remainder().at_least(100.0).clip(true))
                     .column(Column::exact(130.0))
                     .header(30.0, |mut h| {
                         h.col(|ui| theme::caption(ui, tr("Tên trước", "Before")));
@@ -236,7 +265,7 @@ impl App {
                                 ui.label(theme::icon(ic::RIGHT, 9.0, p.text3));
                             });
                             row.col(|ui| {
-                                ui.add(egui::Label::new(theme::semi(file_name(&it.to)).color(p.accent_dark)).truncate()).on_hover_text(it.to.display().to_string());
+                                ui.add(egui::Label::new(theme::semi(crate::app::target_label(&it.from, &it.to)).color(p.accent_dark)).truncate()).on_hover_text(it.to.display().to_string());
                             });
                             row.col(|ui| {
                                 let (t, l) = match locs.get(&it.id).cloned().unwrap_or(Location::Unknown) {
@@ -260,6 +289,8 @@ pub struct HistView {
     pub run: Arc<RunInfo>,
     pub locs: Arc<HashMap<u64, Location>>,
     pub counts: (usize, usize, usize),
+    pub created: Arc<Vec<PathBuf>>,
+    pub kept: Arc<Vec<PathBuf>>,
 }
 
 impl App {
@@ -269,15 +300,17 @@ impl App {
         let id = self.hist.runs[i].header.run_id.clone();
         if let Some(v) = &self.hist.view {
             if v.run_id == id {
-                return HistView { run_id: id, run: v.run.clone(), locs: v.locs.clone(), counts: v.counts };
+                return HistView { run_id: id, run: v.run.clone(), locs: v.locs.clone(), counts: v.counts, created: v.created.clone(), kept: v.kept.clone() };
             }
         }
         let run = Arc::new(self.hist.runs[i].clone());
         let chain = history::follow_ups(&run, &self.hist.runs);
         let locs = run.locations_after(&chain);
         let counts = history::counts_of(locs.values());
-        let v = HistView { run_id: id, run, locs: Arc::new(locs), counts };
-        self.hist.view = Some(HistView { run_id: v.run_id.clone(), run: v.run.clone(), locs: v.locs.clone(), counts });
+        let created = Arc::new(run.created_dirs().into_iter().map(|d| d.0).collect());
+        let kept = Arc::new(run.kept_dirs());
+        let v = HistView { run_id: id, run, locs: Arc::new(locs), counts, created, kept };
+        self.hist.view = Some(HistView { run_id: v.run_id.clone(), run: v.run.clone(), locs: v.locs.clone(), counts, created: v.created.clone(), kept: v.kept.clone() });
         v
     }
 
@@ -292,6 +325,7 @@ impl App {
                 self.hist.findings = None;
                 self.load_history();
             }
+            Err(e) if srs_core::lock::is_busy(&e) => self.toast(tr(srs_core::lock::BUSY.0, srs_core::lock::BUSY.1), Tone::Warn),
             Err(e) => self.toast(e.to_string(), Tone::Err),
         }
     }

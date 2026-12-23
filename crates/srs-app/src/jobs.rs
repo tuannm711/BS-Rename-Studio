@@ -4,23 +4,25 @@
 
 use eframe::egui;
 use rayon::prelude::*;
-use srs_core::exec::{self, mtime_ns, ExecItem, ExecReport, ExecRequest, Progress};
+use crate::i18n::tr;
+use srs_core::batch;
+use srs_core::exec::{self, ExecReport, Progress};
 use srs_core::history::{self, Prepared, RunInfo};
 use srs_core::journal::RunKind;
 use srs_core::mapping::{self, CsvOptions, MappingConfig, MappingOutput, Table};
 use srs_core::metadata::{self, MetaOptions, MetadataRecord};
 use srs_core::model::FileEntry;
-use srs_core::plan::{self, Check, Proposal, RealDisk};
+use srs_core::lock;
+use srs_core::plan::{Proposal, RealDisk};
 use srs_core::preview::{self, Preview};
 use srs_core::rules::Rule;
 use srs_core::scan::{self, ScanOptions};
-use srs_core::fsops;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::Arc;
-use std::time::{Instant, SystemTime};
+use std::time::Instant;
 
 pub enum Msg {
     ScanProgress(usize),
@@ -33,6 +35,9 @@ pub enum Msg {
     ExecProgress(Progress),
     ExecDone(Box<ExecOutcome>),
     History(Vec<RunInfo>, Vec<(PathBuf, String)>),
+    /// Paths another process of ours got from the Explorer menu.
+    Incoming(Vec<PathBuf>),
+    Update(crate::update::Event),
     Prepared { resume: bool, run_id: String, result: Result<Prepared, (String, String)> },
 }
 
@@ -136,12 +141,13 @@ pub fn load_table(bus: Bus, gen: u64, path: PathBuf, sheet: Option<String>, head
 
 pub struct RenameJob {
     pub proposals: Vec<Proposal>,
-    /// id → (size, modified) from the scan, so a file edited after it was
-    /// listed is skipped instead of renamed.
-    pub snapshot: HashMap<u64, (u64, Option<SystemTime>)>,
-    pub label: String,
-    pub workspace: String,
-    pub rule_summary: String,
+    pub snapshot: batch::Snapshot,
+    pub labels: batch::RunLabels,
+}
+
+/// An error text for a run that could not start.
+fn start_error(e: std::io::Error) -> String {
+    if lock::is_busy(&e) { tr(lock::BUSY.0, lock::BUSY.1).to_string() } else { e.to_string() }
 }
 
 fn send_progress(bus: &Bus, last: &mut Instant, p: &Progress) {
@@ -153,66 +159,11 @@ fn send_progress(bus: &Bus, last: &mut Instant, p: &Progress) {
 
 pub fn rename(bus: Bus, job: RenameJob, cancel: Arc<AtomicBool>) {
     std::thread::spawn(move || {
-        let mut pre = Vec::new();
-        let mut cur = Vec::new();
-        for p in job.proposals {
-            if fsops::is_locked(&p.source) {
-                pre.push((p.current_name(), "Đang bị ứng dụng khác mở/khoá — chưa đổi".to_string(), "Open/locked by another app — not renamed".to_string()));
-            } else {
-                cur.push(p);
-            }
-        }
-        // Re-validate against the disk as it is *now*; repeat while something drops out
-        // (dropping one member can block a chain that depended on it).
-        let mut disk = RealDisk::new();
-        loop {
-            let checks = plan::validate(&cur, &disk);
-            let mut next = Vec::new();
-            let mut dropped = false;
-            for (p, c) in cur.into_iter().zip(checks) {
-                match c {
-                    Check::Ok { .. } => next.push(p),
-                    Check::Unchanged => {}
-                    Check::Error { vi, en, .. } => {
-                        pre.push((p.current_name(), vi, en));
-                        dropped = true;
-                    }
-                }
-            }
-            cur = next;
-            if !dropped {
-                break;
-            }
-            disk = RealDisk::new();
-        }
-        let mut items = Vec::new();
-        let mut valid = Vec::new();
-        for p in cur {
-            match fsops::identity(&p.source) {
-                Ok(id) => {
-                    let (size, mt) = job.snapshot.get(&p.id).copied().unwrap_or((0, None));
-                    items.push(ExecItem {
-                        id: p.id,
-                        from: p.source.clone(),
-                        to: p.target(),
-                        identity: Some(id),
-                        size: if p.is_dir { 0 } else { size },
-                        mtime_ns: if p.is_dir { None } else { mtime_ns(mt) },
-                    });
-                    valid.push(p);
-                }
-                Err(e) => {
-                    let (vi, en) = fsops::explain(&e);
-                    pre.push((p.current_name(), vi, en));
-                }
-            }
-        }
-        let tag = format!("{:04x}", (SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.subsec_micros()).unwrap_or(7)) & 0xffff);
-        let plan = plan::build_plan(&valid, &disk, &tag);
-        let moves = items.iter().map(|i| (i.id, (i.from.clone(), i.to.clone()))).collect();
-        let req = ExecRequest { kind: RunKind::Rename, label: job.label, workspace: job.workspace, rule_summary: job.rule_summary, source_run: None, items, plan };
+        let batch::PreparedBatch { request, skipped } = batch::prepare(job.proposals, &job.snapshot, job.labels, &|| Box::new(RealDisk::new()));
+        let moves = request.items.iter().map(|i| (i.id, (i.from.clone(), i.to.clone()))).collect();
+        let pre = skipped.into_iter().map(|s| (s.name, s.vi, s.en)).collect();
         let mut last = Instant::now();
-        let result = exec::execute(req, &history::journal_dir(), &cancel, &mut |p| send_progress(&bus, &mut last, p)).map_err(|e| e.to_string());
+        let result = exec::execute(request, &history::journal_dir(), &cancel, &mut |p| send_progress(&bus, &mut last, p)).map_err(start_error);
         bus.send(Msg::ExecDone(Box::new(ExecOutcome { result, kind: RunKind::Rename, moves, pre_skipped: pre })));
     });
 }
@@ -224,7 +175,7 @@ pub fn run_prepared(bus: Bus, prepared: Prepared, cancel: Arc<AtomicBool>) {
         let moves = prepared.request.items.iter().map(|i| (i.id, (i.from.clone(), i.to.clone()))).collect();
         let pre = prepared.blocked.iter().map(|b| (b.name.clone(), b.vi.clone(), b.en.clone())).collect();
         let mut last = Instant::now();
-        let result = exec::execute(prepared.request, &history::journal_dir(), &cancel, &mut |p| send_progress(&bus, &mut last, p)).map_err(|e| e.to_string());
+        let result = exec::execute(prepared.request, &history::journal_dir(), &cancel, &mut |p| send_progress(&bus, &mut last, p)).map_err(start_error);
         bus.send(Msg::ExecDone(Box::new(ExecOutcome { result, kind, moves, pre_skipped: pre })));
     });
 }

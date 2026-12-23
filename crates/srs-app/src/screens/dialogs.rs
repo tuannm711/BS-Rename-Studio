@@ -25,6 +25,14 @@ fn modal(ctx: &egui::Context, id: &str, width: f32, add: impl FnOnce(&mut egui::
     r.should_close()
 }
 
+fn progress(ui: &mut egui::Ui, part: f32) {
+    let p = pal();
+    ui.scope(|ui| {
+        ui.visuals_mut().extreme_bg_color = p.accent_soft; // the track
+        ui.add(egui::ProgressBar::new(part).desired_height(10.0).fill(p.accent).corner_radius(egui::CornerRadius::same(5)));
+    });
+}
+
 fn kind_title(k: RunKind) -> &'static str {
     match k {
         RunKind::Rename => tr("Đang đổi tên", "Renaming"),
@@ -45,7 +53,7 @@ impl App {
             modal(ctx, "exec", 460.0, |ui| {
                 ui.horizontal(|ui| {
                     let (bg, fg) = theme::tile(4);
-                    theme::soft_card(bg).inner_margin(Margin::same(9)).show(ui, |ui| ui.label(theme::icon(ic::PLAY, 18.0, fg)));
+                    theme::icon_tile(ui, bg, fg, ic::PLAY, 38.0);
                     ui.vertical(|ui| {
                         theme::h2(ui, kind_title(kind));
                         ui.label(theme::muted(tr("Mỗi bước được ghi nhật ký trước khi làm. Đừng tắt máy.", "Every step is journaled first. Please keep the PC on.")));
@@ -57,7 +65,7 @@ impl App {
                     None => (0, total.max(1), tr("Đang kiểm tra lại ổ đĩa…", "Re-checking the disk…").to_string(), 0, 0),
                 };
                 let frac = done as f32 / all as f32;
-                ui.add(egui::ProgressBar::new(frac).desired_height(10.0).fill(p.accent).corner_radius(egui::CornerRadius::same(5)));
+                progress(ui, frac);
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     ui.label(theme::semi(format!("{} / {}", num(done), num(all))));
@@ -81,6 +89,34 @@ impl App {
                         ui.label(theme::muted(tr("Đang dừng an toàn…", "Stopping safely…")));
                     }
                 });
+            });
+            return;
+        }
+        if let Some(j) = &self.update.job {
+            let stopping = j.cancel.load(Ordering::Relaxed);
+            modal(ctx, "update", 460.0, |ui| {
+                ui.horizontal(|ui| {
+                    let (bg, fg) = theme::tile(1);
+                    theme::icon_tile(ui, bg, fg, ic::DOWNLOAD, 38.0);
+                    ui.vertical(|ui| {
+                        theme::h2(ui, &trs(format!("Đang cập nhật lên {}", j.version), format!("Updating to {}", j.version)));
+                        ui.label(theme::muted(tr("Ứng dụng sẽ đóng rồi tự mở lại khi xong.", "The app closes and opens again when done.")));
+                    });
+                });
+                ui.add_space(14.0);
+                let frac = j.total.filter(|t| *t > 0).map_or(0.0, |t| j.done as f32 / t as f32);
+                progress(ui, frac);
+                ui.add_space(6.0);
+                let mb = |n: u64| format!("{:.1}", n as f64 / 1e6);
+                ui.label(theme::muted(match j.total {
+                    Some(t) if j.done >= t => tr("Đã kiểm tra mã SHA-256, đang cài…", "SHA-256 checked, installing…").to_string(),
+                    Some(t) => format!("{} / {} MB", mb(j.done), mb(t)),
+                    None => tr("Đang kết nối…", "Connecting…").to_string(),
+                }));
+                ui.add_space(14.0);
+                if ui.add_enabled(!stopping, theme::secondary(tr("Huỷ", "Cancel"))).clicked() {
+                    j.cancel.store(true, Ordering::Relaxed);
+                }
             });
             return;
         }
@@ -128,6 +164,35 @@ impl App {
                     self.dialog = Some(Dialog::Skipped { items, truncated });
                 }
             }
+            Dialog::Incoming => {
+                let n = num(self.incoming.paths.len());
+                let mut answer = None;
+                let closed = modal(ctx, "incoming", 460.0, |ui| {
+                    theme::h2(ui, &trs(format!("Thêm {n} mục từ Explorer?"), format!("Add {n} items from Explorer?")));
+                    ui.label(RichText::new(tr("Cửa sổ này đang có danh sách khác. Các quy tắc hiện tại sẽ áp dụng cho cả file mới.", "This window already holds a list. The current rules will apply to the new files too.")).color(p.text2));
+                    ui.add_space(14.0);
+                    ui.horizontal(|ui| {
+                        if ui.add(theme::primary(tr("Thêm vào danh sách", "Add to the list"))).clicked() {
+                            answer = Some((true, false));
+                        }
+                        if ui.add(theme::secondary(tr("Thay danh sách cũ", "Replace the list"))).clicked() {
+                            answer = Some((true, true));
+                        }
+                        if ui.add(theme::secondary(tr("Bỏ qua", "Ignore"))).clicked() {
+                            answer = Some((false, false));
+                        }
+                    });
+                });
+                match answer.or(closed.then_some((false, false))) {
+                    Some((add, replace)) => {
+                        if replace {
+                            self.clear_files(true);
+                        }
+                        self.answer_incoming(add);
+                    }
+                    None => self.dialog = Some(Dialog::Incoming),
+                }
+            }
             Dialog::ClearAll => {
                 let mut clear = false;
                 let closed = modal(ctx, "clear", 420.0, |ui| {
@@ -152,6 +217,47 @@ impl App {
                 }
                 if keep {
                     self.dialog = Some(Dialog::ClearAll);
+                }
+            }
+            Dialog::ConfirmUpdate => {
+                let (mut update, mut save) = (false, false);
+                let closed = modal(ctx, "askupdate", 480.0, |ui| {
+                    theme::h2(ui, tr("Cập nhật và mở lại?", "Update and restart?"));
+                    ui.label(RichText::new(tr("Ứng dụng sẽ đóng rồi tự mở lại, nên danh sách file và quy tắc chưa lưu sẽ mất. Không file nào trên ổ đĩa bị ảnh hưởng.", "The app closes and opens again, so an unsaved file list and unsaved rules are lost. No file on disk is touched.")).color(p.text2));
+                    ui.add_space(14.0);
+                    ui.horizontal(|ui| {
+                        update = ui.add(theme::primary(tr("Cập nhật", "Update"))).clicked();
+                        save = ui.add(theme::secondary(tr("Lưu workspace trước", "Save the workspace first"))).clicked();
+                        keep = !ui.add(theme::secondary(tr("Để sau", "Later"))).clicked();
+                    });
+                });
+                if update {
+                    self.start_update();
+                } else if save {
+                    self.save_workspace(false);
+                }
+                if keep && !update && !closed && self.dialog.is_none() {
+                    self.dialog = Some(Dialog::ConfirmUpdate);
+                }
+            }
+            Dialog::UpdateFailed(error) => {
+                let closed = modal(ctx, "updatefailed", 460.0, |ui| {
+                    theme::h2(ui, tr("Chưa cập nhật được", "Could not update"));
+                    ui.add(egui::Label::new(RichText::new(&error).color(p.text2)).wrap());
+                    ui.label(theme::muted(tr("Phiên bản đang dùng vẫn giữ nguyên.", "The version you have is unchanged.")));
+                    ui.add_space(14.0);
+                    ui.horizontal(|ui| {
+                        if ui.add(theme::primary(tr("Mở trang tải về", "Open the download page"))).clicked() {
+                            crate::app::open_folder(std::path::Path::new(crate::update::PAGE));
+                            keep = false;
+                        }
+                        if ui.add(theme::secondary(tr("Đóng", "Close"))).clicked() {
+                            keep = false;
+                        }
+                    });
+                });
+                if keep && !closed {
+                    self.dialog = Some(Dialog::UpdateFailed(error));
                 }
             }
             Dialog::DeletePreset { id, name } => {
@@ -188,17 +294,14 @@ impl App {
                     ui.label(theme::muted(trs(format!("Từ: {}", self.mode_label()), format!("From: {}", self.mode_label()))));
                     ui.add_space(8.0);
                     ui.label(theme::semi(tr("Tên mẫu", "Name")).size(12.5));
-                    ui.add(egui::TextEdit::singleline(&mut name).desired_width(f32::INFINITY));
+                    ui.add(theme::input(&mut name, ""));
                     ui.label(theme::semi(tr("Nhóm", "Category")).size(12.5));
-                    ui.horizontal_wrapped(|ui| {
-                        for c in Category::ALL {
-                            if theme::chip(ui, if crate::i18n::is_en() { c.label_en() } else { c.label_vi() }, category == c).clicked() {
-                                category = c;
-                            }
-                        }
-                    });
+                    let groups = Category::ALL.map(|c| (c, if crate::i18n::is_en() { c.label_en() } else { c.label_vi() }));
+                    if let Some(c) = theme::choices(ui, theme::CHOICE_MAX, &groups, |c| c == category) {
+                        category = c;
+                    }
                     ui.label(theme::semi(tr("Mô tả", "Description")).size(12.5));
-                    ui.add(egui::TextEdit::multiline(&mut description).desired_rows(2).desired_width(f32::INFINITY));
+                    ui.add(theme::input_area(&mut description, 2));
                     ui.add_space(12.0);
                     ui.horizontal(|ui| {
                         if ui.add_enabled(!name.trim().is_empty(), theme::primary(tr("Lưu mẫu", "Save preset"))).clicked() {
@@ -238,7 +341,7 @@ impl App {
                 let closed = modal(ctx, "confirm", 520.0, |ui| {
                     ui.horizontal(|ui| {
                         let (bg, fg) = theme::tile(5);
-                        theme::soft_card(bg).inner_margin(Margin::same(9)).show(ui, |ui| ui.label(theme::icon(if resume { ic::PLAY } else { ic::UNDO }, 18.0, fg)));
+                        theme::icon_tile(ui, bg, fg, if resume { ic::PLAY } else { ic::UNDO }, 38.0);
                         ui.vertical(|ui| {
                             theme::h2(ui, if resume { tr("Tiếp tục lần chạy?", "Resume this run?") } else { tr("Hoàn tác lần chạy?", "Undo this run?") });
                             ui.label(theme::muted(&run_id));
@@ -249,6 +352,16 @@ impl App {
                         theme::stat(ui, &num(n), if resume { tr("sẽ được đổi tiếp", "will be renamed") } else { tr("sẽ trở về tên cũ", "will get their old name") }, Tone::Ok, 170.0);
                         theme::stat(ui, &num(blocked.len()), tr("giữ nguyên (đã thay đổi)", "kept (changed since)"), if blocked.is_empty() { Tone::Neutral } else { Tone::Warn }, 170.0);
                     });
+                    if let Some(x) = pr {
+                        for (n, vi, en) in [
+                            (x.request.plan.new_folders().len(), "Sẽ tạo {} thư mục", "{} folders will be created"),
+                            (x.request.plan.removed_folders().len(), "Sẽ xoá {} thư mục do lần chạy đó tạo ra, nếu không còn chứa gì", "{} folders created by that run will be removed, if nothing is left in them"),
+                        ] {
+                            if n > 0 {
+                                ui.label(RichText::new(tr(vi, en).replace("{}", &num(n))).size(12.5).color(p.text2));
+                            }
+                        }
+                    }
                     if !blocked.is_empty() {
                         ui.add_space(6.0);
                         egui::ScrollArea::vertical().max_height(150.0).show(ui, |ui| {
@@ -328,10 +441,10 @@ impl App {
                 }
             }
             Ok(rep) => {
-                let ok = rep.failed.is_empty() && rep.stuck.is_empty() && rep.skipped.is_empty() && info.pre_skipped.is_empty() && !rep.cancelled;
+                let ok = rep.failed.is_empty() && rep.stuck.is_empty() && rep.skipped.is_empty() && info.pre_skipped.is_empty() && !rep.cancelled && rep.aborted.is_none();
                 ui.horizontal(|ui| {
                     let (bg, fg) = if ok { Tone::Ok.colors() } else { Tone::Warn.colors() };
-                    theme::soft_card(bg).inner_margin(Margin::same(9)).show(ui, |ui| ui.label(theme::icon(if ok { ic::CHECK } else { ic::WARN }, 18.0, fg)));
+                    theme::icon_tile(ui, bg, fg, if ok { ic::CHECK } else { ic::WARN }, 38.0);
                     ui.vertical(|ui| {
                         let title = match (info.kind, ok, rep.cancelled) {
                             (_, _, true) => tr("Đã dừng theo yêu cầu", "Stopped as requested"),
@@ -350,6 +463,9 @@ impl App {
                     theme::stat(ui, &num(rep.skipped.len() + info.pre_skipped.len()), tr("bỏ qua", "skipped"), Tone::Neutral, 130.0);
                     theme::stat(ui, &num(rep.failed.len()), tr("lỗi (đã hoàn lại)", "failed (rolled back)"), if rep.failed.is_empty() { Tone::Neutral } else { Tone::Err }, 130.0);
                 });
+                if !rep.created_dirs.is_empty() {
+                    ui.label(theme::muted(trs(format!("Đã tạo {} thư mục.", num(rep.created_dirs.len())), format!("Created {} folders.", num(rep.created_dirs.len())))));
+                }
                 let mut lines: Vec<(Tone, String)> = Vec::new();
                 for (n, vi, en) in &info.pre_skipped {
                     lines.push((Tone::Warn, format!("{n} — {}", trs(vi.clone(), en.clone()))));
@@ -357,6 +473,12 @@ impl App {
                 for (id, vi, en) in rep.skipped.iter().chain(rep.failed.iter()) {
                     let n = info.names.get(id).map(|x| x.0.clone()).unwrap_or_else(|| id.to_string());
                     lines.push((Tone::Err, format!("{n} — {}", trs(vi.clone(), en.clone()))));
+                }
+                if let Some(e) = &rep.aborted {
+                    lines.push((Tone::Err, trs(format!("Đã dừng vì không ghi được nhật ký ({e}). Mở Lịch sử để đối chiếu với ổ đĩa."), format!("Stopped because the journal could not be written ({e}). Open History to check the disk."))));
+                }
+                for d in &rep.kept_dirs {
+                    lines.push((Tone::Warn, trs(format!("Giữ lại thư mục {} vì còn chứa file khác.", d.display()), format!("Kept the folder {} because it holds other files.", d.display()))));
                 }
                 if !rep.stuck.is_empty() {
                     lines.push((Tone::Err, trs(format!("{} mục không hoàn lại được — xem Lịch sử để khôi phục.", rep.stuck.len()), format!("{} items could not be rolled back — see History.", rep.stuck.len()))));

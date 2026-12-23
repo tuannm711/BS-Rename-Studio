@@ -2,11 +2,16 @@
 //! Smart Rename Studio — Windows desktop app (egui).
 
 mod app;
+mod explorer;
+mod handover;
 mod i18n;
 mod jobs;
 mod screens;
 mod shot;
 mod theme;
+mod thumbs;
+mod titlebar;
+mod update;
 
 use eframe::egui;
 
@@ -39,15 +44,50 @@ fn icon() -> egui::IconData {
 }
 
 fn main() -> eframe::Result<()> {
+    let mut args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    let first = args.first().map(|a| a.to_string_lossy().into_owned()).unwrap_or_default();
+    // Used by the installer; no window.
+    let menu = match first.as_str() {
+        "--register-menu" => Some(explorer::register(args.get(1).is_some_and(|l| l == "en"))),
+        "--unregister-menu" => Some(explorer::unregister(true)),
+        _ => None,
+    };
+    if let Some(r) = menu {
+        std::process::exit(r.is_err() as i32);
+    }
+    let updated = first == update::ARG;
+    if updated {
+        if let Some(pid) = args.get(1).and_then(|p| p.to_string_lossy().parse().ok()) {
+            update::wait_for(pid);
+        }
+        args.clear();
+    }
+    update::clean_up(updated);
+    let from_menu = first == explorer::MENU_ARG;
+    if from_menu {
+        args.remove(0);
+    }
+    let paths = app::paths_from_args(args.into_iter());
+    let listener = if from_menu && !paths.is_empty() {
+        match handover::hand_over(&paths) {
+            handover::Outcome::Sent => return Ok(()),
+            handover::Outcome::Owner(l) => Some(l),
+            handover::Outcome::Alone => None,
+        }
+    } else {
+        handover::own()
+    };
+    let start = app::Start { paths, from_menu, listener, updated };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Smart Rename Studio")
-            .with_inner_size([1440.0, 900.0])
-            .with_min_inner_size([1100.0, 680.0])
+            .with_decorations(false) // see titlebar.rs
+            .with_inner_size([1440.0, 900.0 + titlebar::HEIGHT])
+            .with_min_inner_size([1100.0, 680.0 + titlebar::HEIGHT])
             .with_drag_and_drop(true)
             .with_icon(icon()),
         centered: true,
         ..Default::default()
     };
-    eframe::run_native("Smart Rename Studio", options, Box::new(|cc| Ok(Box::new(app::App::new(cc)))))
+    eframe::run_native("Smart Rename Studio", options, Box::new(|cc| Ok(Box::new(app::App::new(cc, start)))))
 }

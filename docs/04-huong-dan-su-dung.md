@@ -31,6 +31,7 @@ Chọn thao tác ở bảng bên phải:
 | Đánh số | bắt đầu, bước, số chữ số, vị trí (trước/sau/thay cả tên), dấu nối, đếm lại theo thư mục |
 | Hoa / thường | HOA, thường, Hoa Đầu Từ, Hoa đầu câu |
 | Làm sạch | bỏ dấu tiếng Việt, gộp khoảng trắng, cắt khoảng trắng, thay ký tự Windows cấm, chuẩn Unicode NFC/NFD |
+| Vào thư mục | chuyển file vào thư mục con theo mẫu, xem [mục 11](#11-move-into-folders) |
 | Đuôi file | đổi thành chữ thường/HOA (luôn được phép), đặt đuôi mới hoặc bỏ đuôi (cần bật "Cho phép đổi phần mở rộng" trong Cài đặt) |
 
 Tick **"Thêm số thứ tự sau bước này"** để đánh số ngay sau thao tác. **Mở trong Nâng cao** chuyển thao tác thành pipeline để chỉnh tiếp.
@@ -117,3 +118,62 @@ Thay đổi được lưu ngay.
 | Ký tự thay ký tự cấm | Mặc định `_` |
 | Cho phép đổi phần mở rộng | Tắt mặc định; khi tắt, mọi thay đổi đuôi bị chặn ở bước xem trước |
 | Giữ nhật ký | Số ngày, mặc định 90 |
+| Explorer Windows | Bật/tắt mục trong menu chuột phải |
+| Ảnh thu nhỏ | Cho JPEG và PNG ở màn Metadata |
+
+## 11. Move into folders
+
+Files a whole trip of photos into `2024\05`, or music into `Artist\Album`.
+
+1. In *Quick rename* choose **Vào thư mục / Into folders**, or add that step in *Advanced rules*. The
+   presets *Xếp ảnh theo năm và tháng* and *Xếp nhạc theo nghệ sĩ và album* do it in one click.
+2. Type the folder. `\` starts a new level and fields work as in names:
+   `{Exif.DateTaken:yyyy|File.Modified}\{Exif.DateTaken:MM|File.Modified}`.
+3. Choose where the folders go: in the folder you added to the list, or in the folder each file is in.
+4. Choose what happens when data is missing: report an error, leave the file where it is, or skip it.
+5. *Review & run* lists the folders that will be created. Names can change in the same run.
+
+Undo brings every file back and removes the folders that the run created. A folder that now holds
+anything else stays. Files move within one drive only, and folders themselves are not moved.
+
+## 12. Right-click menu in Explorer
+
+Select files or folders, right-click, then **Đổi tên bằng Smart Rename Studio** (on Windows 11 under
+*Show more options*). The whole selection opens in one window. If that window already holds work,
+the app asks: add the files, replace the list, or ignore them.
+
+The installer adds the entry. Switch it on or off under *Settings → Windows Explorer*, which also
+works for the portable exe.
+
+## 13. Command line
+
+`srs.exe` comes with the installer. Tick *add to PATH* there to call it from any folder; otherwise use
+its full path. It renames with a workspace or a preset saved in the app.
+
+```powershell
+srs preview --workspace D:\Photos\trip.srsw
+srs rename  --preset sys.photo-folders --input D:\Photos\Inbox          # preview only
+srs rename  --preset sys.photo-folders --input D:\Photos\Inbox --yes    # does it
+srs history
+srs undo run-20261223-051303-908a --yes
+```
+
+- **Nothing changes without `--yes`.**
+- One file with an error stops the whole batch. `--skip-errors` renames the others.
+- Runs appear in *History* in the app and can be undone there. Interrupted runs are reconciled in the app.
+- `--json` prints the result for scripts ([11 · section 6](11-file-formats.md)).
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Done |
+| 1 | An error; nothing was changed |
+| 2 | Done, but some files were skipped or failed |
+| 3 | Another run is in progress |
+
+**Run it every night.** This files whatever arrived in the inbox at 22:00. Change the two paths:
+
+```powershell
+$srs = "$env:LOCALAPPDATA\Programs\Smart Rename Studio\srs.exe"
+$job = New-ScheduledTaskAction -Execute $srs -Argument 'rename --preset sys.photo-folders --input "D:\Photos\Inbox" --yes --skip-errors'
+Register-ScheduledTask -TaskName 'File photos' -Action $job -Trigger (New-ScheduledTaskTrigger -Daily -At 22:00)
+```

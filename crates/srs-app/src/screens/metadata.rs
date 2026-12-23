@@ -5,7 +5,8 @@ use super::rule_edit;
 use crate::app::{central_frame, side_frame, App, Screen};
 use crate::i18n::{num, tr, trs};
 use crate::theme::{self, ic, pal, Tone};
-use eframe::egui::{self, Align, Layout, Margin, RichText, Sense};
+use crate::thumbs::Thumbs;
+use eframe::egui::{self, vec2, Align, Layout, Margin, RichText, Sense};
 use egui_extras::{Column, TableBuilder};
 use srs_core::metadata::ReadStatus;
 use srs_core::rules::{Compiled, FileCtx, Outcome, Rule, RuleKind};
@@ -18,46 +19,35 @@ impl App {
     pub fn ui_metadata(&mut self, ctx: &egui::Context) {
         let p = pal();
         egui::SidePanel::right("meta_panel").exact_width(400.0).resizable(false).frame(side_frame()).show(ctx, |ui| {
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            theme::side_scroll(ui, |ui| {
                 theme::h2(ui, tr("Trình tạo mẫu tên", "Name template builder"));
-                ui.label(theme::muted(tr("Bấm vào một trường bên trái hoặc chip bên dưới để chèn.", "Click a field on the left or a chip below to insert it.")));
+                ui.label(theme::muted(tr("Bấm vào một trường bên trái hoặc nút bên dưới để chèn.", "Click a field on the left or a button below to insert it.")));
                 ui.add_space(6.0);
-                ui.add(egui::TextEdit::multiline(&mut self.meta_ui.template).font(egui::TextStyle::Monospace).desired_rows(3).desired_width(f32::INFINITY));
+                ui.add(theme::input_area(&mut self.meta_ui.template, 3).font(egui::TextStyle::Monospace));
                 rule_edit::template_status(ui, &self.meta_ui.template);
                 ui.add_space(8.0);
-                ui.horizontal_wrapped(|ui| {
-                    for (i, ns) in NAMESPACES.iter().enumerate() {
-                        if theme::chip(ui, ns, self.meta_ui.ns == i).clicked() {
-                            self.meta_ui.ns = i;
-                        }
-                    }
-                });
-                ui.add_space(4.0);
+                let groups: Vec<(usize, &str)> = NAMESPACES.into_iter().enumerate().collect();
+                if let Some(i) = theme::choices(ui, theme::CHOICE_MAX, &groups, |i| i == self.meta_ui.ns) {
+                    self.meta_ui.ns = i;
+                }
+                ui.add_space(8.0);
                 let ns = NAMESPACES[self.meta_ui.ns];
-                ui.horizontal_wrapped(|ui| {
-                    for (k, vi, en) in template::KEYS.iter().filter(|(k, _, _)| k.split('.').next() == Some(ns)) {
-                        let short = k.split('.').nth(1).unwrap_or(k);
-                        if ui.add(egui::Button::new(RichText::new(short).size(12.5)).fill(p.subtle).corner_radius(egui::CornerRadius::same(8))).on_hover_text(tr(vi, en)).clicked() {
-                            self.meta_ui.template.push_str(&format!("{{{k}}}"));
-                        }
-                    }
-                });
+                let keys: Vec<_> = template::KEYS.iter().filter(|(k, _, _)| k.split('.').next() == Some(ns)).collect();
+                let items: Vec<(&str, &str)> = keys.iter().map(|(k, vi, en)| (k.split('.').nth(1).unwrap_or(k), tr(vi, en))).collect();
+                if let Some(i) = theme::tokens(ui, &items) {
+                    self.meta_ui.template.push_str(&format!("{{{}}}", keys[i].0));
+                }
                 ui.add_space(6.0);
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(theme::muted(tr("Thêm nhanh:", "Quick add:")));
-                    for s in ["_", "-", " ", "{Counter:000}", "{File.BaseName}"] {
-                        let l = if s == " " { "␠" } else { s };
-                        if ui.add(egui::Button::new(RichText::new(l).family(egui::FontFamily::Monospace).size(12.0)).fill(p.subtle)).clicked() {
-                            self.meta_ui.template.push_str(s);
-                        }
-                    }
-                    if ui.small_button(tr("Xoá hết", "Clear")).clicked() {
-                        self.meta_ui.template.clear();
-                    }
-                });
+                ui.label(theme::semi(tr("Thêm nhanh", "Quick add")).size(12.5).color(p.text2));
+                let quick = [("_", "_"), ("-", "-"), (tr("Dấu cách", "Space"), " "), (tr("Số đếm", "Counter"), "{Counter:000}"), (tr("Tên gốc", "Base name"), "{File.BaseName}"), (tr("Xoá hết", "Clear"), "")];
+                match theme::tokens(ui, &quick) {
+                    Some(5) => self.meta_ui.template.clear(),
+                    Some(i) => self.meta_ui.template.push_str(quick[i].1),
+                    None => {}
+                }
                 ui.add_space(10.0);
                 ui.label(theme::semi(tr("Khi thiếu dữ liệu", "When data is missing")).size(12.5).color(p.text2));
-                rule_edit::missing_combo(ui, "meta-missing", &mut self.meta_ui.missing);
+                rule_edit::missing_combo(ui, "meta-missing", &mut self.meta_ui.missing, false);
                 ui.add_space(10.0);
                 theme::card().show(ui, |ui| {
                     ui.set_width(ui.available_width());
@@ -87,18 +77,40 @@ impl App {
                 return;
             }
             let h = ui.available_height();
-            ui.columns(2, |cols| {
-                theme::card().inner_margin(Margin::same(6)).show(&mut cols[0], |ui| {
+            if self.s.thumbnails {
+                self.thumbs.get_or_insert_with(|| Thumbs::new(ctx)).begin(ctx);
+            } else {
+                self.thumbs = None;
+            }
+            let list = |app: &mut Self, ui: &mut egui::Ui, h: f32| {
+                theme::card().inner_margin(Margin::same(6)).show(ui, |ui| {
                     ui.set_height(h - 14.0);
                     ui.set_width(ui.available_width());
-                    self.meta_file_list(ui);
+                    app.meta_file_list(ui);
                 });
-                theme::card().show(&mut cols[1], |ui| {
-                    ui.set_height(h - 34.0);
+            };
+            // Side by side there would be no room left for the values.
+            let stacked = ui.available_width() < 560.0;
+            let gap = ui.spacing().item_spacing.y;
+            let top = ((h - gap) * 0.4).floor();
+            let mut fields_h = h;
+            if stacked {
+                list(self, ui, top);
+                fields_h = h - gap - top;
+            }
+            ui.columns(if stacked { 1 } else { 2 }, |cols| {
+                if !stacked {
+                    list(self, &mut cols[0], h);
+                }
+                theme::card().show(&mut cols[usize::from(!stacked)], |ui| {
+                    ui.set_height(fields_h - 34.0);
                     ui.set_width(ui.available_width());
                     self.meta_fields(ui);
                 });
             });
+            if let Some(t) = &mut self.thumbs {
+                t.end();
+            }
         });
     }
 
@@ -111,6 +123,7 @@ impl App {
             .id_salt("meta_files")
             .sense(Sense::click())
             .cell_layout(Layout::left_to_right(Align::Center))
+            .min_scrolled_height(60.0)
             .column(Column::remainder().clip(true))
             .column(Column::exact(96.0))
             .header(28.0, |mut h| {
@@ -122,7 +135,21 @@ impl App {
                     let f = &files[idx[row.index()]];
                     row.set_selected(self.selected_file == Some(f.id));
                     row.col(|ui| {
-                        ui.label(theme::icon(crate::app::kind_icon(f.kind), 13.0, p.text3));
+                        match self.thumbs.as_mut().and_then(|t| t.get(f)) {
+                            Some(t) => {
+                                // same width for every shape, so the names line up
+                                let (r, resp) = ui.allocate_exact_size(vec2(38.0, 28.0), Sense::hover());
+                                let size = t.size_vec2();
+                                let size = size * (r.width() / size.x).min(r.height() / size.y);
+                                egui::Image::new(&t).corner_radius(3).paint_at(ui, egui::Rect::from_center_size(r.center(), size));
+                                resp.on_hover_ui(|ui| {
+                                    ui.image(&t);
+                                });
+                            }
+                            None => {
+                                ui.label(theme::icon(crate::app::kind_icon(f.kind), 13.0, p.text3));
+                            }
+                        }
                         ui.add(egui::Label::new(RichText::new(f.name()).color(p.text)).truncate());
                     });
                     row.col(|ui| match self.ws.meta.get(&f.id) {
@@ -157,7 +184,14 @@ impl App {
         let Some(m) = self.ws.meta.get(&id).cloned() else { return };
         ui.horizontal(|ui| {
             let (bg, fg) = theme::tile(2);
-            theme::soft_card(bg).inner_margin(Margin::same(7)).show(ui, |ui| ui.label(theme::icon(crate::app::kind_icon(f.kind), 15.0, fg)));
+            match self.thumbs.as_mut().and_then(|t| t.get(&f)) {
+                Some(t) => {
+                    ui.add(egui::Image::new(&t).fit_to_exact_size(vec2(120.0, 90.0)).corner_radius(6));
+                }
+                None => {
+                    theme::icon_tile(ui, bg, fg, crate::app::kind_icon(f.kind), 34.0);
+                }
+            }
             ui.vertical(|ui| {
                 ui.add(egui::Label::new(theme::semi(f.name()).size(15.0)).truncate());
                 ui.label(theme::muted(format!("{} · {} · {}", if crate::i18n::is_en() { f.kind.label_en() } else { f.kind.label_vi() }, crate::i18n::bytes(f.size), m.parser)));
@@ -171,7 +205,8 @@ impl App {
                 });
             }
             ReadStatus::Unsupported => {
-                ui.label(theme::muted(tr("Loại file này chỉ có thông tin hệ thống (tên, ngày, kích thước).", "Only file-system information is available for this type.")));
+                // the column is justified, which would stretch the words of a wrapped line
+                ui.vertical(|ui| ui.label(theme::muted(tr("Loại file này chỉ có thông tin hệ thống (tên, ngày, kích thước).", "Only file-system information is available for this type."))));
             }
             ReadStatus::Ok => {}
         }
@@ -181,9 +216,10 @@ impl App {
             .id_salt("meta_fields")
             .sense(Sense::click())
             .cell_layout(Layout::left_to_right(Align::Center))
-            .column(Column::initial(160.0).clip(true))
+            .min_scrolled_height(60.0)
+            .column(Column::initial(140.0).clip(true))
             .column(Column::remainder().clip(true))
-            .column(Column::initial(120.0).clip(true))
+            .column(Column::initial(84.0).clip(true))
             .header(28.0, |mut h| {
                 h.col(|ui| theme::caption(ui, tr("Trường", "Field")));
                 h.col(|ui| theme::caption(ui, tr("Giá trị", "Value")));

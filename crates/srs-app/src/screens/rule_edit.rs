@@ -4,8 +4,18 @@ use crate::i18n::tr;
 use crate::theme::{self, ic, pal, Tone};
 use eframe::egui::{self, RichText, Ui};
 use srs_core::model::FileKind;
-use srs_core::rules::{CaseMode, Condition, ExtMode, MissingPolicy, NumPos, RuleKind, Target, UnicodeForm};
+use srs_core::rules::{CaseMode, Condition, ExtMode, MissingPolicy, MoveBase, NumPos, RuleKind, Target, UnicodeForm};
 use srs_core::template;
+
+/// Number boxes side by side, in line with the choices and fields below them.
+fn numbers<const N: usize>(ui: &mut Ui, items: [(&str, egui::DragValue<'_>); N]) {
+    ui.columns(N, |cols| {
+        for (ui, (name, value)) in cols.iter_mut().zip(items) {
+            field(ui, name);
+            ui.add_sized(egui::vec2(ui.available_width(), theme::CONTROL_H), value);
+        }
+    });
+}
 
 fn field(ui: &mut Ui, label: &str) {
     ui.add_space(4.0);
@@ -13,7 +23,7 @@ fn field(ui: &mut Ui, label: &str) {
 }
 
 fn text(ui: &mut Ui, v: &mut String, hint: &str) -> egui::Response {
-    ui.add(egui::TextEdit::singleline(v).hint_text(hint).desired_width(f32::INFINITY))
+    ui.add(theme::input(v, hint))
 }
 
 fn target_combo(ui: &mut Ui, id: &str, t: &mut Target) {
@@ -29,8 +39,10 @@ fn target_combo(ui: &mut Ui, id: &str, t: &mut Target) {
     });
 }
 
-pub fn missing_combo(ui: &mut Ui, id: &str, m: &mut MissingPolicy) {
+pub fn missing_combo(ui: &mut Ui, id: &str, m: &mut MissingPolicy, folder: bool) {
     let label = |m: MissingPolicy| match m {
+        MissingPolicy::Error if folder => tr("Báo lỗi, không chuyển", "Error, do not move"),
+        MissingPolicy::KeepName if folder => tr("Ở lại thư mục cũ (cảnh báo)", "Stay in its folder (warning)"),
         MissingPolicy::Error => tr("Báo lỗi, không đổi tên", "Error, do not rename"),
         MissingPolicy::KeepName => tr("Giữ tên cũ (cảnh báo)", "Keep current name (warning)"),
         MissingPolicy::SkipFile => tr("Bỏ qua file này", "Skip this file"),
@@ -45,7 +57,7 @@ pub fn missing_combo(ui: &mut Ui, id: &str, m: &mut MissingPolicy) {
 /// Menu listing metadata keys; returns the token to insert.
 pub fn token_menu(ui: &mut Ui, label: &str) -> Option<String> {
     let mut out = None;
-    ui.menu_button(label, |ui| {
+    ui.menu_button(theme::icon_label(ic::ADD, label, pal().text), |ui| {
         egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
             let mut last_ns = "";
             for (k, vi, en) in template::KEYS {
@@ -92,9 +104,9 @@ pub fn rule_editor(ui: &mut Ui, id: &str, kind: &mut RuleKind) {
         RuleKind::FindReplace { find, replace, case_sensitive, regex, first_only, target } => {
             field(ui, tr("Tìm", "Find"));
             let ph = if *regex { r"(\d+)" } else { tr("ví dụ: IMG_", "e.g. IMG_") };
-            ui.add(egui::TextEdit::singleline(find).hint_text(ph).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY));
+            ui.add(theme::input(find, ph).font(egui::TextStyle::Monospace));
             field(ui, tr("Thay bằng", "Replace with"));
-            ui.add(egui::TextEdit::singleline(replace).hint_text(if *regex { "$1" } else { tr("để trống để xoá", "leave empty to delete") }).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY));
+            ui.add(theme::input(replace, if *regex { "$1" } else { tr("để trống để xoá", "leave empty to delete") }).font(egui::TextStyle::Monospace));
             field(ui, tr("Áp dụng cho", "Apply to"));
             target_combo(ui, &format!("{id}-t"), target);
             ui.add_space(4.0);
@@ -115,30 +127,27 @@ pub fn rule_editor(ui: &mut Ui, id: &str, kind: &mut RuleKind) {
             field(ui, tr("Chuỗi chèn", "Text to insert"));
             text(ui, t, "");
             field(ui, tr("Vị trí (ký tự)", "Position (characters)"));
-            ui.add(egui::DragValue::new(position).range(0..=255));
+            theme::number(ui, egui::DragValue::new(position).range(0..=255));
             ui.add(theme::Check::new(from_end, tr("Đếm từ cuối tên", "Count from the end")));
         }
         RuleKind::Remove { start, count, from_end } => {
             field(ui, tr("Bắt đầu từ ký tự", "Start at character"));
-            ui.add(egui::DragValue::new(start).range(0..=255));
+            theme::number(ui, egui::DragValue::new(start).range(0..=255));
             field(ui, tr("Số ký tự xoá", "Characters to remove"));
-            ui.add(egui::DragValue::new(count).range(0..=255));
+            theme::number(ui, egui::DragValue::new(count).range(0..=255));
             ui.add(theme::Check::new(from_end, tr("Đếm từ cuối tên", "Count from the end")));
         }
         RuleKind::Case { mode, target } => {
             field(ui, tr("Kiểu chữ", "Case"));
-            ui.horizontal_wrapped(|ui| {
-                for (m, l) in [
-                    (CaseMode::Lower, tr("chữ thường", "lower case")),
-                    (CaseMode::Upper, tr("CHỮ HOA", "UPPER CASE")),
-                    (CaseMode::Title, tr("Hoa Mỗi Từ", "Title Case")),
-                    (CaseMode::Sentence, tr("Hoa đầu câu", "Sentence case")),
-                ] {
-                    if theme::chip(ui, l, *mode == m).clicked() {
-                        *mode = m;
-                    }
-                }
-            });
+            let items = [
+                (CaseMode::Lower, tr("chữ thường", "lower case")),
+                (CaseMode::Upper, tr("CHỮ HOA", "UPPER CASE")),
+                (CaseMode::Title, tr("Hoa Mỗi Từ", "Title Case")),
+                (CaseMode::Sentence, tr("Hoa đầu câu", "Sentence case")),
+            ];
+            if let Some(x) = theme::choices(ui, theme::CHOICE_MAX, &items, |x| x == *mode) {
+                *mode = x;
+            }
             field(ui, tr("Áp dụng cho", "Apply to"));
             target_combo(ui, &format!("{id}-t"), target);
         }
@@ -167,28 +176,16 @@ pub fn rule_editor(ui: &mut Ui, id: &str, kind: &mut RuleKind) {
             }
         }
         RuleKind::Numbering { start, step, width, position, separator, reset_per_folder } => {
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    field(ui, tr("Bắt đầu", "Start"));
-                    ui.add(egui::DragValue::new(start).range(0..=9_999_999));
-                });
-                ui.vertical(|ui| {
-                    field(ui, tr("Bước", "Step"));
-                    ui.add(egui::DragValue::new(step).range(1..=1000));
-                });
-                ui.vertical(|ui| {
-                    field(ui, tr("Số chữ số", "Digits"));
-                    ui.add(egui::DragValue::new(width).range(1..=9));
-                });
-            });
+            numbers(ui, [
+                (tr("Bắt đầu", "Start"), egui::DragValue::new(start).range(0..=9_999_999)),
+                (tr("Bước", "Step"), egui::DragValue::new(step).range(1..=1000)),
+                (tr("Số chữ số", "Digits"), egui::DragValue::new(width).range(1..=9)),
+            ]);
             field(ui, tr("Vị trí số", "Position"));
-            ui.horizontal_wrapped(|ui| {
-                for (p, l) in [(NumPos::Prefix, tr("Trước tên", "Before")), (NumPos::Suffix, tr("Sau tên", "After")), (NumPos::Replace, tr("Thay cả tên", "Replace name"))] {
-                    if theme::chip(ui, l, *position == p).clicked() {
-                        *position = p;
-                    }
-                }
-            });
+            let items = [(NumPos::Prefix, tr("Trước tên", "Before")), (NumPos::Suffix, tr("Sau tên", "After")), (NumPos::Replace, tr("Thay cả tên", "Replace name"))];
+            if let Some(x) = theme::choices(ui, theme::CHOICE_MAX, &items, |x| x == *position) {
+                *position = x;
+            }
             if *position != NumPos::Replace {
                 field(ui, tr("Dấu nối", "Separator"));
                 text(ui, separator, "_");
@@ -199,18 +196,15 @@ pub fn rule_editor(ui: &mut Ui, id: &str, kind: &mut RuleKind) {
         }
         RuleKind::Extension { mode, value } => {
             field(ui, tr("Phần mở rộng", "Extension"));
-            ui.horizontal_wrapped(|ui| {
-                for (m, l) in [
-                    (ExtMode::Lower, tr("chữ thường", "lower case")),
-                    (ExtMode::Upper, tr("CHỮ HOA", "UPPER CASE")),
-                    (ExtMode::Replace, tr("Đổi thành…", "Change to…")),
-                    (ExtMode::Remove, tr("Bỏ đuôi", "Remove")),
-                ] {
-                    if theme::chip(ui, l, *mode == m).clicked() {
-                        *mode = m;
-                    }
-                }
-            });
+            let items = [
+                (ExtMode::Lower, tr("chữ thường", "lower case")),
+                (ExtMode::Upper, tr("CHỮ HOA", "UPPER CASE")),
+                (ExtMode::Replace, tr("Đổi thành…", "Change to…")),
+                (ExtMode::Remove, tr("Bỏ đuôi", "Remove")),
+            ];
+            if let Some(x) = theme::choices(ui, theme::CHOICE_MAX, &items, |x| x == *mode) {
+                *mode = x;
+            }
             if *mode == ExtMode::Replace {
                 field(ui, tr("Đuôi mới (không có dấu chấm)", "New extension (no dot)"));
                 text(ui, value, "jpg");
@@ -223,10 +217,10 @@ pub fn rule_editor(ui: &mut Ui, id: &str, kind: &mut RuleKind) {
         }
         RuleKind::Template { expr, missing, counter_start, counter_step, reset_per_folder } => {
             field(ui, tr("Công thức tên", "Name formula"));
-            ui.add(egui::TextEdit::multiline(expr).font(egui::TextStyle::Monospace).desired_rows(2).desired_width(f32::INFINITY));
+            ui.add(theme::input_area(expr, 2).font(egui::TextStyle::Monospace));
             template_status(ui, expr);
-            ui.horizontal(|ui| {
-                if let Some(t) = token_menu(ui, tr("＋ Chèn trường", "＋ Insert field")) {
+            ui.horizontal_wrapped(|ui| {
+                if let Some(t) = token_menu(ui, tr("Chèn trường", "Insert field")) {
                     expr.push_str(&t);
                 }
                 ui.menu_button(tr("Định dạng", "Format"), |ui| {
@@ -241,45 +235,76 @@ pub fn rule_editor(ui: &mut Ui, id: &str, kind: &mut RuleKind) {
                         }
                     }
                 });
-                if ui.button("{Counter:000}").clicked() {
+                if ui.button(tr("Số đếm", "Counter")).on_hover_text("{Counter:000}").clicked() {
                     expr.push_str("{Counter:000}");
                 }
             });
             ui.label(theme::muted(tr("Cú pháp: {Nhóm.Trường:định dạng|dự phòng}. Ví dụ {Exif.DateTaken:yyyyMMdd|File.Modified}", "Syntax: {Group.Field:format|fallback}")));
             field(ui, tr("Khi thiếu dữ liệu", "When data is missing"));
-            missing_combo(ui, &format!("{id}-m"), missing);
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    field(ui, tr("Số đếm bắt đầu", "Counter start"));
-                    ui.add(egui::DragValue::new(counter_start).range(0..=9_999_999));
-                });
-                ui.vertical(|ui| {
-                    field(ui, tr("Bước", "Step"));
-                    ui.add(egui::DragValue::new(counter_step).range(1..=1000));
+            missing_combo(ui, &format!("{id}-m"), missing, false);
+            numbers(ui, [
+                (tr("Số đếm bắt đầu", "Counter start"), egui::DragValue::new(counter_start).range(0..=9_999_999)),
+                (tr("Bước", "Step"), egui::DragValue::new(counter_step).range(1..=1000)),
+            ]);
+            ui.add(theme::Check::new(reset_per_folder, tr("Đếm lại trong mỗi thư mục", "Restart counter per folder")));
+        }
+        RuleKind::MoveTo { folder, base, missing } => {
+            field(ui, tr("Thư mục đích", "Destination folder"));
+            ui.add(theme::input_area(folder, 2).font(egui::TextStyle::Monospace));
+            template_status(ui, folder);
+            ui.horizontal_wrapped(|ui| {
+                if let Some(t) = token_menu(ui, tr("Chèn trường", "Insert field")) {
+                    folder.push_str(&t);
+                }
+                ui.menu_button(tr("Gợi ý", "Examples"), |ui| {
+                    for (f, vi, en) in FOLDER_EXAMPLES {
+                        if ui.button(tr(vi, en)).on_hover_text(f).clicked() {
+                            *folder = f.into();
+                            ui.close_menu();
+                        }
+                    }
                 });
             });
-            ui.add(theme::Check::new(reset_per_folder, tr("Đếm lại trong mỗi thư mục", "Restart counter per folder")));
+            ui.label(theme::muted(tr(
+                r"Dùng \ để tách các cấp thư mục. Dấu \ hoặc / nằm trong dữ liệu của file được thay bằng _.",
+                r"Use \ between folder levels. A \ or / inside a file's data is replaced with _.",
+            )));
+            field(ui, tr("Tính từ", "Starting from"));
+            let items = [(MoveBase::ScanRoot, tr("Thư mục đã thêm", "The added folder")), (MoveBase::CurrentFolder, tr("Thư mục của file", "The file's folder"))];
+            if let Some(x) = theme::choices(ui, theme::CHOICE_MAX, &items, |x| x == *base) {
+                *base = x;
+            }
+            field(ui, tr("Khi thiếu dữ liệu", "When data is missing"));
+            missing_combo(ui, &format!("{id}-m"), missing, true);
+            ui.label(theme::muted(tr(
+                "Chỉ chuyển file, trong cùng ổ đĩa. Thư mục chưa có sẽ được tạo; hoàn tác sẽ xoá lại nếu trống.",
+                "Moves files only, on the same drive. Missing folders are created; undo removes them again if they are empty.",
+            )));
         }
     }
 }
+
+/// Ready-made folder templates: template, Vietnamese, English.
+pub const FOLDER_EXAMPLES: [(&str, &str, &str); 5] = [
+    (r"{Exif.DateTaken:yyyy|File.Modified}\{Exif.DateTaken:MM|File.Modified}", r"Ảnh: Năm\Tháng", r"Photos: Year\Month"),
+    (r"{Exif.DateTaken:yyyy|File.Modified}\{Exif.DateTaken:yyyy-MM-dd|File.Modified}", r"Ảnh: Năm\Ngày", r"Photos: Year\Day"),
+    (r"{Exif.CameraModel|Khác}", "Ảnh: theo máy ảnh", "Photos: by camera"),
+    (r"{Audio.AlbumArtist|Audio.Artist}\{Audio.Album}", r"Nhạc: Nghệ sĩ\Album", r"Music: Artist\Album"),
+    ("{File.Ext:lower}", "Theo đuôi file", "By file extension"),
+];
 
 pub fn condition_editor(ui: &mut Ui, id: &str, c: &mut Condition) {
     let p = pal();
     ui.label(theme::muted(tr("Để trống = áp dụng cho mọi file.", "Empty = applies to every file.")));
     field(ui, tr("Loại file", "File type"));
-    ui.horizontal_wrapped(|ui| {
-        for k in FileKind::ALL {
-            let on = c.kinds.contains(&k);
-            let l = if crate::i18n::is_en() { k.label_en() } else { k.label_vi() };
-            if theme::chip(ui, l, on).clicked() {
-                if on {
-                    c.kinds.retain(|x| *x != k);
-                } else {
-                    c.kinds.push(k);
-                }
-            }
+    let kinds = FileKind::ALL.map(|k| (k, if crate::i18n::is_en() { k.label_en() } else { k.label_vi() }));
+    if let Some(k) = theme::choices(ui, theme::CHOICE_MAX, &kinds, |k| c.kinds.contains(&k)) {
+        if c.kinds.contains(&k) {
+            c.kinds.retain(|x| *x != k);
+        } else {
+            c.kinds.push(k);
         }
-    });
+    }
     field(ui, tr("Phần mở rộng (cách nhau dấu phẩy)", "Extensions (comma separated)"));
     text(ui, &mut c.extensions, "jpg, heic, png");
     field(ui, tr("Tên khớp mẫu (* và ?)", "Name matches (* and ?)"));
@@ -307,6 +332,7 @@ pub fn all_kinds() -> Vec<RuleKind> {
         RuleKind::default_numbering(),
         RuleKind::default_extension(),
         RuleKind::default_template(),
+        RuleKind::default_move_to(),
     ]
 }
 
@@ -330,7 +356,7 @@ pub fn summary(kind: &RuleKind) -> String {
                 v.push(tr("bỏ dấu", "no accents").into());
             }
             if !space_to.is_empty() {
-                v.push(format!("␠→{space_to}"));
+                v.push(format!("{}→{space_to}", tr("dấu cách", "space")));
             }
             v.join(" · ")
         }
@@ -343,5 +369,19 @@ pub fn summary(kind: &RuleKind) -> String {
             }
         }
         RuleKind::Template { expr, .. } => expr.clone(),
+        RuleKind::MoveTo { folder, .. } => format!("→ {folder}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn folder_examples_compile() {
+        for (f, _, _) in FOLDER_EXAMPLES {
+            let r = srs_core::rules::Rule::new(1, RuleKind::MoveTo { folder: f.into(), base: MoveBase::ScanRoot, missing: MissingPolicy::Error });
+            assert!(srs_core::rules::Compiled::new(&[r]).is_ok(), "{f}");
+        }
     }
 }

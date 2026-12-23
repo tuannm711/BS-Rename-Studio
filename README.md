@@ -18,12 +18,16 @@ Phần mềm đổi tên file hàng loạt cho Windows, an toàn trước hết:
 | Ghép Excel / CSV | Đổi tên theo bảng (xlsx, xls, ods, csv), ghép **chính xác**, có báo cáo từng dòng |
 | Kiểm tra & thực hiện | Thống kê, lọc, xác nhận rồi mới đổi; chuỗi/vòng/đổi hoa-thường đi qua tên tạm |
 | Lịch sử & khôi phục | Hoàn tác có điều kiện, tiếp tục phần còn lại, đối chiếu ổ đĩa sau khi bị gián đoạn |
-| Bộ mẫu | 14 mẫu có sẵn, lưu/nhập/xuất mẫu của bạn (JSON) |
+| Chuyển vào thư mục | Xếp file vào thư mục con theo mẫu, ví dụ `{Exif.DateTaken:yyyy}\{Exif.DateTaken:MM}`; hoàn tác trả file về chỗ cũ và xoá thư mục đã tạo nếu còn trống |
+| Menu chuột phải | Chọn file trong Explorer rồi đổi tên; chọn bao nhiêu file cũng chỉ mở một cửa sổ |
+| Dòng lệnh `srs` | Xem trước, đổi tên, hoàn tác từ PowerShell hoặc Task Scheduler, có đầu ra JSON |
+| Cập nhật một chạm | Báo khi GitHub có bản mới; bấm “Cập nhật” là tải, đối chiếu SHA-256, cài rồi mở lại. Không tự cài, tắt được trong Cài đặt |
+| Bộ mẫu | 16 mẫu có sẵn, lưu/nhập/xuất mẫu của bạn (JSON) |
 | Cài đặt | Tiếng Việt/English, Sáng/Tối/Theo Windows, 5 màu nhấn, múi giờ, Unicode… |
 
 ## Tải về
 
-Lấy ở trang [Releases](https://github.com/tuannm711/SmartRenameStudio/releases): bộ cài `…-setup.exe` (không cần quyền admin) hoặc `…-portable.exe` (chạy ngay, không cần cài). File chưa có chữ ký số nên Windows SmartScreen có thể cảnh báo ở lần chạy đầu; hãy đối chiếu mã trong `SHA256SUMS.txt`.
+Lấy ở trang [Releases](https://github.com/tuannm711/SmartRenameStudio/releases): bộ cài `…-setup.exe` (tiếng Việt/English, không cần quyền admin, gồm cả dòng lệnh), `…-portable.exe` (chạy ngay, không cần cài) hoặc `srs-….exe` (chỉ dòng lệnh). File chưa có chữ ký số nên Windows SmartScreen có thể cảnh báo ở lần chạy đầu; hãy đối chiếu mã trong `SHA256SUMS.txt`.
 
 ## Build từ mã nguồn
 
@@ -44,10 +48,11 @@ build.ps1                  build + test + clippy một lệnh
 crates/
   srs-core/                lõi: quy tắc, mẫu tên, metadata, kế hoạch đổi tên, nhật ký, hoàn tác (không phụ thuộc UI)
     examples/make_demo.rs  tạo thư mục dữ liệu mẫu để thử
+  srs-cli/                 dòng lệnh `srs`
   srs-app/                 ứng dụng Windows (eframe/egui): theme, màn hình, luồng nền
 docs/                      tài liệu dự án (đọc theo thứ tự số)
 installer/                 bộ cài (Inno Setup)
-scripts/smoke.ps1          chạy thật exe và bộ cài trên CI
+scripts/                   đóng gói, ký số, chạy thật exe và bộ cài trên CI
 src_v3.19/                 mã nguồn C# v3.19 (tham khảo)
 ```
 
@@ -64,7 +69,8 @@ src_v3.19/                 mã nguồn C# v3.19 (tham khảo)
 | [docs/07-lesson-learned.md](docs/07-lesson-learned.md) | Vấn đề phát sinh, nguyên nhân, cách khắc phục |
 | [docs/08-tham-chieu.md](docs/08-tham-chieu.md) | Cú pháp mẫu tên, trường metadata, mã lỗi, bộ mẫu |
 | [docs/09-huong-tiep-theo.md](docs/09-huong-tiep-theo.md) | Kế hoạch sau bản 4.0, lưu ý khi làm trên cloud, tiêu chí hoàn thành |
-| [docs/10-spec.md](docs/10-spec.md) | Overall specification: progress, release plan v0.1 → v1.0, requirements (English) |
+| [docs/10-spec.md](docs/10-spec.md) | Overall specification: progress, release plan, requirements (English) |
+| [docs/11-file-formats.md](docs/11-file-formats.md) | Workspace, preset, journal and `--json` formats (English) |
 | [CHANGELOG.md](CHANGELOG.md) | Release notes (English) |
 | [CLAUDE.md](CLAUDE.md) | Project rules: branches, language, lessons learned, releasing (English) |
 

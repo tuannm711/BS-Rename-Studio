@@ -36,7 +36,7 @@ impl App {
         let all = self.all_presets();
         let selected = self.presets.selected.clone().and_then(|id| all.iter().find(|x| x.id == id).cloned());
         egui::SidePanel::right("preset_detail").exact_width(380.0).resizable(false).frame(side_frame()).show(ctx, |ui| {
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| match &selected {
+            theme::side_scroll(ui, |ui| match &selected {
                 None => {
                     theme::h2(ui, tr("Chi tiết mẫu", "Preset details"));
                     ui.label(theme::muted(tr("Chọn một mẫu để xem quy tắc bên trong.", "Pick a preset to see its rules.")));
@@ -46,10 +46,7 @@ impl App {
         });
         egui::CentralPanel::default().frame(central_frame()).show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    theme::h1(ui, tr("Bộ mẫu", "Presets"));
-                    ui.label(RichText::new(tr("Bắt đầu nhanh với mẫu có sẵn, hoặc lưu quy tắc của bạn để dùng lại.", "Start from a ready-made preset or save your own rules.")).size(13.5).color(p.text2));
-                });
+                theme::h1(ui, tr("Bộ mẫu", "Presets"));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.add(theme::icon_text(ic::IMPORT, tr("Nhập JSON", "Import JSON"))).clicked() {
                         self.import_presets();
@@ -59,24 +56,30 @@ impl App {
                     }
                 });
             });
+            ui.label(RichText::new(tr("Bắt đầu nhanh với mẫu có sẵn, hoặc lưu quy tắc của bạn để dùng lại.", "Start from a ready-made preset or save your own rules.")).size(13.5).color(p.text2));
             ui.add_space(10.0);
-            ui.horizontal_wrapped(|ui| {
-                if theme::chip(ui, tr("Tất cả", "All"), self.presets.category.is_none() && !self.presets.only_fav).clicked() {
-                    self.presets.category = None;
-                    self.presets.only_fav = false;
-                }
-                if theme::chip(ui, tr("★ Yêu thích", "★ Favourites"), self.presets.only_fav).clicked() {
-                    self.presets.only_fav = !self.presets.only_fav;
-                }
-                for c in Category::ALL {
-                    let l = if crate::i18n::is_en() { c.label_en() } else { c.label_vi() };
-                    if theme::chip(ui, l, self.presets.category == Some(c)).clicked() {
-                        self.presets.category = if self.presets.category == Some(c) { None } else { Some(c) };
-                    }
-                }
-                ui.add_space(8.0);
-                ui.add(egui::TextEdit::singleline(&mut self.presets.search).hint_text(tr("Tìm mẫu…", "Search presets…")).desired_width(200.0));
-            });
+            #[derive(Clone, Copy)]
+            enum Show {
+                All,
+                Favourites,
+                Only(Category),
+            }
+            let mut show = vec![(Show::All, tr("Tất cả", "All")), (Show::Favourites, tr("★ Yêu thích", "★ Favourites"))];
+            show.extend(Category::ALL.map(|c| (Show::Only(c), if crate::i18n::is_en() { c.label_en() } else { c.label_vi() })));
+            let (category, only_fav) = (self.presets.category, self.presets.only_fav);
+            let on = |s| match s {
+                Show::All => category.is_none() && !only_fav,
+                Show::Favourites => only_fav,
+                Show::Only(c) => category == Some(c),
+            };
+            match theme::choices(ui, 110.0, &show, on) {
+                Some(Show::All) => (self.presets.category, self.presets.only_fav) = (None, false),
+                Some(Show::Favourites) => self.presets.only_fav = !only_fav,
+                Some(Show::Only(c)) => self.presets.category = if category == Some(c) { None } else { Some(c) },
+                None => {}
+            }
+            ui.add_space(4.0);
+            ui.add(theme::input_sized(&mut self.presets.search, tr("Tìm mẫu…", "Search presets…"), 200.0));
             for e in &self.presets.errors {
                 ui.label(RichText::new(e).size(12.0).color(Tone::Err.colors().1));
             }
@@ -88,7 +91,7 @@ impl App {
                 .filter(|x| !self.presets.only_fav || x.favorite)
                 .filter(|x| q.is_empty() || srs_core::names::fold(&x.name).contains(&q) || srs_core::names::fold(&x.description).contains(&q))
                 .collect();
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            theme::main_scroll(ui, |ui| {
                 let w = ui.available_width();
                 let cols = ((w + 12.0) / 272.0).floor().max(1.0) as usize;
                 let cw = (w - 12.0 * (cols as f32 - 1.0)) / cols as f32;
@@ -115,9 +118,9 @@ impl App {
             .fill(p.surface)
             .stroke(Stroke::new(if sel { 2.0_f32 } else { 1.0 }, if sel { p.accent } else { p.border }))
             .corner_radius(CornerRadius::same(16))
-            .inner_margin(Margin::same(14))
+            .inner_margin(Margin::same(if sel { 13 } else { 14 })) // a frame grows with its stroke
             , |ui| {
-                ui.set_width(w - 28.0);
+                ui.set_width(w - 30.0);
                 ui.set_height(128.0);
                 ui.vertical(|ui| {
                 ui.horizontal(|ui| {
@@ -189,7 +192,7 @@ impl App {
             });
         }
         ui.add_space(10.0);
-        if ui.add(theme::primary_icon(ic::PLAY, tr("Dùng mẫu này", "Use this preset")).min_size(vec2(ui.available_width(), 38.0))).clicked() {
+        if theme::wide(ui, true, theme::primary_icon(ic::PLAY, tr("Dùng mẫu này", "Use this preset"))).clicked() {
             self.use_preset(pr);
         }
         ui.add_space(4.0);

@@ -1,0 +1,10 @@
+{"t":"Run","run_id":"run-20261201-101500-00aa","kind":"Rename","created":"2026-12-01T10:15:00.123456789+07:00","label":"Workspace mới · Đổi tên nhanh","workspace":"Workspace mới","rule_summary":"Tìm & thay","source_run":null,"items":[{"id":1,"from":"{ROOT}/IMG_0412.jpg","to":"{ROOT}/Hue_001.jpg","identity":null,"size":3,"mtime_ns":null},{"id":2,"from":"{ROOT}/a.txt","to":"{ROOT}/b.txt","identity":null,"size":3,"mtime_ns":null},{"id":3,"from":"{ROOT}/b.txt","to":"{ROOT}/a.txt","identity":null,"size":3,"mtime_ns":null}],"steps":[{"item":1,"from":"{ROOT}/IMG_0412.jpg","to":"{ROOT}/Hue_001.jpg","kind":"Direct","unit":0},{"item":2,"from":"{ROOT}/a.txt","to":"{ROOT}/.srs-stage-00aa-1","kind":"ToTemp","unit":1},{"item":3,"from":"{ROOT}/b.txt","to":"{ROOT}/a.txt","kind":"Direct","unit":1},{"item":2,"from":"{ROOT}/.srs-stage-00aa-1","to":"{ROOT}/b.txt","kind":"FromTemp","unit":1}],"units":[{"kind":"Single","items":[1],"first_step":0,"step_count":1},{"kind":"Cycle","items":[2,3],"first_step":1,"step_count":3}]}
+{"t":"Intent","step":0}
+{"t":"Done","step":0}
+{"t":"Intent","step":1}
+{"t":"Done","step":1}
+{"t":"Intent","step":2}
+{"t":"Done","step":2}
+{"t":"Intent","step":3}
+{"t":"Done","step":3}
+{"t":"End","status":"completed","finished":"2026-12-01T10:15:00.223456789+07:00"}

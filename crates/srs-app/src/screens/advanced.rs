@@ -5,7 +5,7 @@ use super::rule_edit;
 use crate::app::{central_frame, side_frame, App, Dialog};
 use crate::i18n::{tr, trs};
 use crate::theme::{self, ic, pal, Tone};
-use eframe::egui::{self, vec2, CornerRadius, Margin, RichText, Sense, Stroke};
+use eframe::egui::{self, CornerRadius, Margin, RichText, Stroke};
 
 enum PipeAction {
     Select(usize),
@@ -19,11 +19,11 @@ impl App {
     pub fn ui_advanced(&mut self, ctx: &egui::Context) {
         let p = pal();
         egui::SidePanel::right("adv_panel").exact_width(390.0).resizable(false).frame(side_frame()).show(ctx, |ui| {
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            theme::side_scroll(ui, |ui| {
                 ui.horizontal(|ui| {
                     theme::h2(ui, &trs(format!("Pipeline · {} quy tắc", self.adv.rules.len()), format!("Pipeline · {} rules", self.adv.rules.len())));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.menu_button(theme::semi(tr("＋ Thêm", "＋ Add")).color(p.accent), |ui| {
+                        ui.menu_button(theme::icon_label(ic::ADD, tr("Thêm", "Add"), p.accent), |ui| {
                             for k in rule_edit::all_kinds() {
                                 let l = if crate::i18n::is_en() { k.label_en() } else { k.label_vi() };
                                 if ui.button(l).clicked() {
@@ -46,9 +46,7 @@ impl App {
                     let resp = theme::click_card(ui, egui::Frame::new().fill(fill).stroke(Stroke::new(1.0_f32, stroke)).corner_radius(CornerRadius::same(12)).inner_margin(Margin::symmetric(10, 8)), |ui| {
                         ui.set_width(ui.available_width());
                         ui.horizontal(|ui| {
-                            let (rect, _) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::hover());
-                            ui.painter().rect_filled(rect, CornerRadius::same(7), if r.enabled { p.accent } else { p.border_strong });
-                            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, (i + 1).to_string(), egui::FontId::new(12.0, theme::sb()), egui::Color32::WHITE);
+                            theme::number_tile(ui, i + 1, if r.enabled { p.accent } else { p.border_strong }, egui::Color32::WHITE);
                             ui.vertical(|ui| {
                                 ui.spacing_mut().item_spacing.y = 1.0;
                                 let title = if crate::i18n::is_en() { r.title_en() } else { r.title_vi() };
@@ -85,7 +83,7 @@ impl App {
                 if n == 0 {
                     theme::soft_card(p.subtle).show(ui, |ui| {
                         ui.set_width(ui.available_width());
-                        ui.label(theme::muted(tr("Chưa có quy tắc. Bấm “＋ Thêm” hoặc chọn một mẫu trong Bộ mẫu.", "No rules yet. Use “＋ Add” or pick a preset.")));
+                        ui.label(theme::muted(tr("Chưa có quy tắc. Bấm “Thêm” hoặc chọn một mẫu trong Bộ mẫu.", "No rules yet. Use “Add” or pick a preset.")));
                     });
                 }
                 match act {
@@ -114,7 +112,7 @@ impl App {
                             theme::h2(ui, &format!("{} {}", tr("Bước", "Step"), i + 1));
                             theme::badge(ui, if crate::i18n::is_en() { r.kind.label_en() } else { r.kind.label_vi() }, Tone::Accent);
                         });
-                        ui.add(egui::TextEdit::singleline(&mut r.label).hint_text(tr("Tên bước (tuỳ chọn)", "Step name (optional)")).desired_width(f32::INFINITY));
+                        ui.add(theme::input(&mut r.label, tr("Tên bước (tuỳ chọn)", "Step name (optional)")));
                         rule_edit::rule_editor(ui, &format!("adv-{}", r.id), &mut r.kind);
                         ui.add_space(6.0);
                         egui::CollapsingHeader::new(theme::semi(tr("Điều kiện áp dụng", "Apply only when"))).id_salt(format!("cond-{}", r.id)).default_open(!r.condition.is_always()).show(ui, |ui| {
@@ -188,7 +186,7 @@ impl App {
             for s in &r.steps {
                 ui.horizontal(|ui| {
                     let (bg, fg) = if s.applied { Tone::Accent.colors() } else { Tone::Neutral.colors() };
-                    theme::soft_card(bg).inner_margin(Margin::symmetric(8, 2)).show(ui, |ui| ui.label(RichText::new((s.rule_index + 1).to_string()).family(theme::sb()).color(fg)));
+                    theme::number_tile(ui, s.rule_index + 1, bg, fg);
                     ui.label(theme::semi(trs(s.title_vi.clone(), s.title_en.clone())).size(13.0));
                     if s.applied {
                         ui.label(RichText::new(&s.before).family(egui::FontFamily::Monospace).color(p.text3));

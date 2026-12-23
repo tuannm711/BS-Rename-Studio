@@ -5,12 +5,14 @@
 //! in list order before evaluation, so the result is deterministic and the same
 //! for preview and execution.
 
+use crate::lang::{tr, trs};
 use crate::metadata::{MetaValue, MetadataRecord};
 use crate::model::{FileEntry, FileKind, NameParts};
-use crate::template::{self, Template, TimePolicy, TokenTrace};
+use crate::template::{self, Piece, Template, TimePolicy, TokenTrace};
 use regex::{Regex, RegexBuilder};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use unicode_normalization::UnicodeNormalization;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -66,6 +68,16 @@ pub enum MissingPolicy {
     SkipFile,
 }
 
+/// Where the folder template of [`RuleKind::MoveTo`] starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum MoveBase {
+    /// The folder that was added to the list.
+    #[default]
+    ScanRoot,
+    /// The folder the file is in.
+    CurrentFolder,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum RuleKind {
@@ -78,6 +90,8 @@ pub enum RuleKind {
     Numbering { start: i64, step: i64, width: usize, position: NumPos, separator: String, reset_per_folder: bool },
     Extension { mode: ExtMode, value: String },
     Template { expr: String, missing: MissingPolicy, counter_start: i64, counter_step: i64, reset_per_folder: bool },
+    /// Move the file into a folder made from a template; the name stays.
+    MoveTo { folder: String, base: MoveBase, missing: MissingPolicy },
 }
 
 impl RuleKind {
@@ -92,6 +106,7 @@ impl RuleKind {
             RuleKind::Numbering { .. } => "Đánh số",
             RuleKind::Extension { .. } => "Phần mở rộng",
             RuleKind::Template { .. } => "Mẫu metadata",
+            RuleKind::MoveTo { .. } => "Chuyển vào thư mục",
         }
     }
     pub fn label_en(&self) -> &'static str {
@@ -105,7 +120,12 @@ impl RuleKind {
             RuleKind::Numbering { .. } => "Numbering",
             RuleKind::Extension { .. } => "Extension",
             RuleKind::Template { .. } => "Metadata template",
+            RuleKind::MoveTo { .. } => "Move to folder",
         }
+    }
+
+    pub fn default_move_to() -> Self {
+        RuleKind::MoveTo { folder: r"{Exif.DateTaken:yyyy|File.Modified}\{Exif.DateTaken:MM|File.Modified}".into(), base: MoveBase::ScanRoot, missing: MissingPolicy::Error }
     }
 
     pub fn default_find_replace() -> Self {
@@ -178,6 +198,9 @@ fn yes() -> bool {
 impl Rule {
     pub fn new(id: u32, kind: RuleKind) -> Self {
         Rule { id, enabled: true, label: String::new(), condition: Condition::default(), kind }
+    }
+    pub fn title(&self) -> String {
+        if crate::lang::is_en() { self.title_en() } else { self.title_vi() }
     }
     pub fn title_vi(&self) -> String {
         if self.label.trim().is_empty() { self.kind.label_vi().to_string() } else { self.label.clone() }
@@ -346,13 +369,58 @@ pub enum Outcome {
 #[derive(Debug, Clone, PartialEq)]
 pub struct EvalResult {
     pub outcome: Outcome,
+    /// Destination folder, when a "move to folder" rule applied.
+    pub dest: Option<PathBuf>,
     pub steps: Vec<StepTrace>,
     pub warnings: Vec<(String, String)>,
+}
+
+/// Turn the rendered folder template into folder names.
+///
+/// Only `\\` and `/` typed in the template separate folders. In a value they are
+/// replaced like any other forbidden character, so what a file contains can never
+/// decide how deep, or where, the file goes.
+fn folder_levels(pieces: &[Piece]) -> Result<Vec<String>, (String, String)> {
+    let mut levels: Vec<(String, bool)> = vec![(String::new(), false)];
+    for p in pieces {
+        if !p.literal {
+            let last = levels.last_mut().expect("never empty");
+            last.0.extend(p.text.chars().map(|c| if (c as u32) < 32 || crate::names::INVALID_CHARS.contains(&c) { '_' } else { c }));
+            last.1 = true;
+            continue;
+        }
+        for (i, part) in p.text.split(['\\', '/']).enumerate() {
+            if let Some(c) = part.chars().find(|c| (*c as u32) < 32 || crate::names::INVALID_CHARS.contains(c)) {
+                return Err((format!("Thư mục không được chứa ký tự “{c}” (không dùng ổ đĩa hay đường dẫn tuyệt đối)"), format!("A folder cannot contain “{c}” (no drives or absolute paths)")));
+            }
+            if i > 0 {
+                levels.push((String::new(), false));
+            }
+            levels.last_mut().expect("never empty").0.push_str(part);
+        }
+    }
+    // One separator at the end is how people often write a folder.
+    if levels.len() > 1 && levels.last().is_some_and(|l| l.0.is_empty() && !l.1) {
+        levels.pop();
+    }
+    levels
+        .into_iter()
+        .map(|(l, from_data)| {
+            // "R.E.M." is a fine artist but not a folder name; what the user typed is not touched.
+            let l = if from_data { crate::names::sanitize(&l, "_") } else { l };
+            match crate::names::validate_component(&l) {
+                Ok(()) => Ok(l),
+                Err(crate::names::NameIssue::Empty) => Err(("Có một cấp thư mục trống".into(), "A folder level is empty".into())),
+                Err(i) => Err((format!("Tên thư mục “{l}”: {}", i.message_vi()), format!("Folder name “{l}”: {}", i.message_en()))),
+            }
+        })
+        .collect()
 }
 
 impl Compiled {
     pub fn new(rules: &[Rule]) -> Result<Compiled, RuleError> {
         let mut out = Vec::new();
+        let mut moves = 0;
         for (i, r) in rules.iter().enumerate() {
             let prepared = if !r.enabled {
                 Prepared::None
@@ -376,6 +444,19 @@ impl Compiled {
                         Ok(t) => Prepared::Template(t),
                         Err(e) => return Err(RuleError { rule_index: i, vi: format!("{} (vị trí {})", e.vi, e.pos), en: format!("{} (position {})", e.en, e.pos) }),
                     },
+                    RuleKind::MoveTo { folder, .. } => {
+                        moves += 1;
+                        if moves > 1 {
+                            return Err(RuleError { rule_index: i, vi: "Chỉ dùng được một bước “Chuyển vào thư mục”".into(), en: "Only one “Move to folder” step can be used".into() });
+                        }
+                        match template::parse(folder) {
+                            Ok(t) if t.uses_counter() => {
+                                return Err(RuleError { rule_index: i, vi: "Không dùng {Counter} cho tên thư mục".into(), en: "{Counter} cannot be used for a folder".into() })
+                            }
+                            Ok(t) => Prepared::Template(t),
+                            Err(e) => return Err(RuleError { rule_index: i, vi: format!("{} (vị trí {})", e.vi, e.pos), en: format!("{} (position {})", e.en, e.pos) }),
+                        }
+                    }
                     _ => Prepared::None,
                 }
             };
@@ -389,6 +470,11 @@ impl Compiled {
             out.push(CompiledRule { rule: r.clone(), prepared, exts });
         }
         Ok(Compiled { rules: out })
+    }
+
+    /// Does an enabled step move files to other folders?
+    pub fn moves_files(&self) -> bool {
+        self.rules.iter().any(|r| r.rule.enabled && matches!(r.rule.kind, RuleKind::MoveTo { .. }))
     }
 
     pub fn needs_metadata(&self) -> bool {
@@ -436,6 +522,7 @@ impl Compiled {
         let is_dir = ctx.entry.is_dir;
         let mut steps = Vec::new();
         let mut warnings = Vec::new();
+        let mut dest: Option<PathBuf> = None;
         for (ri, cr) in self.rules.iter().enumerate() {
             let r = &cr.rule;
             if !r.enabled {
@@ -443,11 +530,13 @@ impl Compiled {
             }
             let before = cur.join();
             if !self.applies(cr, ctx, &cur) {
-                steps.push(StepTrace { rule_index: ri, title_vi: r.title_vi(), title_en: r.title_en(), before: before.clone(), after: before, applied: false, note: Some("không áp dụng".into()), tokens: vec![] });
+                steps.push(StepTrace { rule_index: ri, title_vi: r.title_vi(), title_en: r.title_en(), before: before.clone(), after: before, applied: false, note: Some(tr("không áp dụng", "does not apply").into()), tokens: vec![] });
                 continue;
             }
             let mut tokens = Vec::new();
             let mut note = None;
+            // After a move step, "restart in each folder" means the new folder.
+            let folder = dest.clone().unwrap_or_else(|| ctx.entry.parent().to_path_buf());
             match (&r.kind, &cr.prepared) {
                 (RuleKind::FindReplace { replace, first_only, target, .. }, Prepared::Regex(re)) => {
                     let f = |s: &str| -> String {
@@ -520,7 +609,7 @@ impl Compiled {
                     if *sanitize {
                         let cleaned = crate::names::sanitize(&s, replacement);
                         if cleaned != s {
-                            note = Some("đã thay ký tự không hợp lệ".into());
+                            note = Some(tr("đã thay ký tự không hợp lệ", "invalid characters replaced").into());
                         }
                         s = cleaned;
                     }
@@ -530,8 +619,8 @@ impl Compiled {
                     }
                 }
                 (RuleKind::Numbering { start, step, width, position, separator, reset_per_folder }, _) => {
-                    let n = counters.peek(ri, ctx, *start, *reset_per_folder);
-                    counters.commit(ri, ctx, *start, *step, *reset_per_folder);
+                    let n = counters.peek(ri, &folder, *start, *reset_per_folder);
+                    counters.commit(ri, &folder, *start, *step, *reset_per_folder);
                     let num = if n < 0 { format!("-{:0w$}", -n, w = *width) } else { format!("{:0w$}", n, w = *width) };
                     cur.stem = match position {
                         NumPos::Prefix => format!("{num}{separator}{}", cur.stem),
@@ -555,42 +644,82 @@ impl Compiled {
                 (RuleKind::Template { missing, counter_start, counter_step, reset_per_folder, .. }, Prepared::Template(t)) => {
                     let needs_meta = t.keys().iter().any(|k| !k.starts_with("File.") && k != "Counter" && !k.starts_with("Table."));
                     if needs_meta && ctx.meta.is_none() {
-                        return EvalResult { outcome: Outcome::Pending, steps, warnings };
+                        return EvalResult { outcome: Outcome::Pending, dest: None, steps, warnings };
                     }
-                    let counter = counters.peek(ri, ctx, *counter_start, *reset_per_folder);
+                    let counter = counters.peek(ri, &folder, *counter_start, *reset_per_folder);
                     let lk = |k: &str| lookup(ctx, k);
-                    let (res, tr) = t.render(&lk, counter, policy);
-                    tokens = tr;
+                    let (res, traces) = t.render(&lk, counter, policy);
+                    tokens = traces;
                     match res {
                         Ok(s) => {
                             cur.stem = s;
                             if t.uses_counter() {
-                                counters.commit(ri, ctx, *counter_start, *counter_step, *reset_per_folder);
+                                counters.commit(ri, &folder, *counter_start, *counter_step, *reset_per_folder);
                             }
                         }
                         Err(e) => match missing {
                             MissingPolicy::Error => {
-                                steps.push(StepTrace { rule_index: ri, title_vi: r.title_vi(), title_en: r.title_en(), before: before.clone(), after: before, applied: false, note: Some(e.message_vi()), tokens });
-                                return EvalResult { outcome: Outcome::Error { code: "META_MISSING", vi: e.message_vi(), en: e.message_en() }, steps, warnings };
+                                steps.push(StepTrace { rule_index: ri, title_vi: r.title_vi(), title_en: r.title_en(), before: before.clone(), after: before, applied: false, note: Some(trs(e.message_vi(), e.message_en())), tokens });
+                                return EvalResult { outcome: Outcome::Error { code: "META_MISSING", vi: e.message_vi(), en: e.message_en() }, dest: None, steps, warnings };
                             }
                             MissingPolicy::KeepName => {
                                 warnings.push((format!("Giữ tên: {}", e.message_vi()), format!("Name kept: {}", e.message_en())));
-                                note = Some("giữ nguyên vì thiếu dữ liệu".into());
+                                note = Some(tr("giữ nguyên vì thiếu dữ liệu", "kept, data is missing").into());
                             }
                             MissingPolicy::SkipFile => {
-                                steps.push(StepTrace { rule_index: ri, title_vi: r.title_vi(), title_en: r.title_en(), before: before.clone(), after: before, applied: false, note: Some("bỏ qua file".into()), tokens });
-                                return EvalResult { outcome: Outcome::Skip { vi: format!("Bỏ qua: {}", e.message_vi()), en: format!("Skipped: {}", e.message_en()) }, steps, warnings };
+                                steps.push(StepTrace { rule_index: ri, title_vi: r.title_vi(), title_en: r.title_en(), before: before.clone(), after: before, applied: false, note: Some(tr("bỏ qua file", "file skipped").into()), tokens });
+                                return EvalResult { outcome: Outcome::Skip { vi: format!("Bỏ qua: {}", e.message_vi()), en: format!("Skipped: {}", e.message_en()) }, dest: None, steps, warnings };
                             }
                         },
                     }
                 }
                 (RuleKind::Template { .. }, _) => {}
+                (RuleKind::MoveTo { base, missing, .. }, Prepared::Template(t)) if !is_dir => {
+                    let needs_meta = t.keys().iter().any(|k| !k.starts_with("File.") && !k.starts_with("Table."));
+                    if needs_meta && ctx.meta.is_none() {
+                        return EvalResult { outcome: Outcome::Pending, dest: None, steps, warnings };
+                    }
+                    let (res, traces) = t.render_pieces(&|k: &str| lookup(ctx, k), 0, policy);
+                    tokens = traces;
+                    let stop = |steps: &mut Vec<StepTrace>, tokens: Vec<TokenTrace>, note: String| {
+                        steps.push(StepTrace { rule_index: ri, title_vi: r.title_vi(), title_en: r.title_en(), before: before.clone(), after: before.clone(), applied: false, note: Some(note), tokens });
+                    };
+                    match (res, missing) {
+                        (Ok(pieces), _) => match folder_levels(&pieces) {
+                            Ok(levels) => {
+                                let base = match base {
+                                    MoveBase::ScanRoot => ctx.entry.root.as_path(),
+                                    MoveBase::CurrentFolder => ctx.entry.parent(),
+                                };
+                                note = Some(format!("→ {}", levels.join("\\")));
+                                dest = Some(levels.iter().fold(base.to_path_buf(), |d, l| d.join(l)));
+                            }
+                            Err((vi, en)) => {
+                                stop(&mut steps, tokens, vi.clone());
+                                return EvalResult { outcome: Outcome::Error { code: "BAD_FOLDER", vi, en }, dest: None, steps, warnings };
+                            }
+                        },
+                        (Err(e), MissingPolicy::Error) => {
+                            stop(&mut steps, tokens, e.message_vi());
+                            return EvalResult { outcome: Outcome::Error { code: "META_MISSING", vi: e.message_vi(), en: e.message_en() }, dest: None, steps, warnings };
+                        }
+                        (Err(e), MissingPolicy::KeepName) => {
+                            warnings.push((format!("Giữ thư mục: {}", e.message_vi()), format!("Folder kept: {}", e.message_en())));
+                            note = Some(tr("ở lại thư mục cũ vì thiếu dữ liệu", "stays in its folder, data is missing").into());
+                        }
+                        (Err(e), MissingPolicy::SkipFile) => {
+                            stop(&mut steps, tokens, tr("bỏ qua file", "file skipped").into());
+                            return EvalResult { outcome: Outcome::Skip { vi: format!("Bỏ qua: {}", e.message_vi()), en: format!("Skipped: {}", e.message_en()) }, dest: None, steps, warnings };
+                        }
+                    }
+                }
+                (RuleKind::MoveTo { .. }, _) => {}
             }
             let after = cur.join();
-            let applied = after != before;
+            let applied = after != before || (matches!(r.kind, RuleKind::MoveTo { .. }) && dest.as_deref().is_some_and(|d| d != ctx.entry.parent()));
             steps.push(StepTrace { rule_index: ri, title_vi: r.title_vi(), title_en: r.title_en(), before, after, applied, note, tokens });
         }
-        EvalResult { outcome: Outcome::Name(cur.join()), steps, warnings }
+        EvalResult { outcome: Outcome::Name(cur.join()), dest, steps, warnings }
     }
 }
 
@@ -600,14 +729,14 @@ struct Counters {
 }
 
 impl Counters {
-    fn group(ctx: &FileCtx, reset: bool) -> String {
-        if reset { crate::names::fold_path(ctx.entry.parent()) } else { String::new() }
+    fn group(folder: &Path, reset: bool) -> String {
+        if reset { crate::names::fold_path(folder) } else { String::new() }
     }
-    fn peek(&self, rule: usize, ctx: &FileCtx, start: i64, reset: bool) -> i64 {
-        self.next.get(&(rule, Self::group(ctx, reset))).copied().unwrap_or(start)
+    fn peek(&self, rule: usize, folder: &Path, start: i64, reset: bool) -> i64 {
+        self.next.get(&(rule, Self::group(folder, reset))).copied().unwrap_or(start)
     }
-    fn commit(&mut self, rule: usize, ctx: &FileCtx, start: i64, step: i64, reset: bool) {
-        let v = self.next.entry((rule, Self::group(ctx, reset))).or_insert(start);
+    fn commit(&mut self, rule: usize, folder: &Path, start: i64, step: i64, reset: bool) {
+        let v = self.next.entry((rule, Self::group(folder, reset))).or_insert(start);
         *v += step;
     }
 }
@@ -751,6 +880,60 @@ mod tests {
         assert_eq!(r[0].steps.len(), 2);
         assert_eq!(r[0].steps[0].after, "img_1.jpg");
         assert_eq!(r[0].steps[1].after, "p_img_1.jpg");
+    }
+
+    fn moved(rules: Vec<Rule>, files: &[FileEntry], meta: Option<&MetadataRecord>) -> Vec<EvalResult> {
+        let ctxs: Vec<FileCtx> = files.iter().map(|e| FileCtx { entry: e, meta, table: None }).collect();
+        Compiled::new(&rules).unwrap().eval_all(&ctxs, TimePolicy::AsRecorded)
+    }
+
+    fn at(folder: &str, base: MoveBase, missing: MissingPolicy) -> Rule {
+        Rule::new(1, RuleKind::MoveTo { folder: folder.into(), base, missing })
+    }
+
+    #[test]
+    fn folder_templates_split_only_what_the_user_typed() {
+        let lit = |s: &str| Piece { literal: true, text: s.into() };
+        let val = |s: &str| Piece { literal: false, text: s.into() };
+        let ok = |p: &[Piece]| folder_levels(p).unwrap();
+        assert_eq!(ok(&[val("2024"), lit("\\"), val("05")]), ["2024", "05"]);
+        assert_eq!(ok(&[lit("a/b\\")]), ["a", "b"]);
+        assert_eq!(ok(&[lit("x\\"), val("AC/DC\\..\\up")]), ["x", "AC_DC_.._up"]);
+        assert_eq!(ok(&[val("R.E.M.")]), ["R.E.M"]);
+        assert_eq!(ok(&[val("con")]), ["_con"]);
+        for bad in [vec![val("..")], vec![lit("..")], vec![lit("a\\..\\b")], vec![lit("\\a")], vec![lit("C:\\a")], vec![lit("a\\\\b")], vec![lit("")], vec![lit("a.\\b")], vec![lit("nul")]] {
+            assert!(folder_levels(&bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn move_rule_policies_bases_and_counters() {
+        let root = PathBuf::from("root");
+        let entry = |id, sub: &str, name: &str| FileEntry::new(id, root.join(sub).join(name), root.clone(), false, 1, None, None);
+        let files = [entry(1, "in", "a.jpg"), entry(2, "in", "b.png"), entry(3, "in", "c.jpg")];
+        let r = moved(vec![at("{File.Ext}", MoveBase::ScanRoot, MissingPolicy::Error)], &files, None);
+        assert_eq!(r[0].dest, Some(root.join("jpg")));
+        assert_eq!(r[0].outcome, Outcome::Name("a.jpg".into()), "the name stays");
+        assert!(r[0].steps[0].applied);
+        let r = moved(vec![at("{File.Ext}", MoveBase::CurrentFolder, MissingPolicy::Error)], &files, None);
+        assert_eq!(r[1].dest, Some(root.join("in").join("png")));
+
+        // numbering after the move restarts in each new folder
+        let num = Rule::new(2, RuleKind::Numbering { start: 1, step: 1, width: 1, position: NumPos::Replace, separator: String::new(), reset_per_folder: true });
+        let names: Vec<Outcome> = moved(vec![at("{File.Ext}", MoveBase::ScanRoot, MissingPolicy::Error), num], &files, None).into_iter().map(|r| r.outcome).collect();
+        assert_eq!(names, ["1.jpg", "1.png", "2.jpg"].map(|n| Outcome::Name(n.into())));
+
+        let empty = MetadataRecord { fields: vec![], status: crate::metadata::ReadStatus::Ok, parser: "t" };
+        let by = |m| moved(vec![at("{Exif.CameraModel}", MoveBase::ScanRoot, m)], &files[..1], Some(&empty)).remove(0);
+        assert!(matches!(by(MissingPolicy::Error).outcome, Outcome::Error { code: "META_MISSING", .. }));
+        assert!(matches!(by(MissingPolicy::SkipFile).outcome, Outcome::Skip { .. }));
+        let keep = by(MissingPolicy::KeepName);
+        assert_eq!((keep.dest, keep.warnings.len()), (None, 1));
+        assert_eq!(moved(vec![at("{Exif.CameraModel|\"Khác\"}", MoveBase::ScanRoot, MissingPolicy::Error)], &files[..1], Some(&empty))[0].dest, Some(root.join("Khác")));
+        assert_eq!(moved(vec![at("{Exif.CameraModel}", MoveBase::ScanRoot, MissingPolicy::Error)], &files[..1], None)[0].outcome, Outcome::Pending);
+
+        assert!(Compiled::new(&[at("a", MoveBase::ScanRoot, MissingPolicy::Error), at("b", MoveBase::ScanRoot, MissingPolicy::Error)]).is_err(), "one per pipeline");
+        assert!(Compiled::new(&[at("{Counter}", MoveBase::ScanRoot, MissingPolicy::Error)]).is_err());
     }
 
     #[test]

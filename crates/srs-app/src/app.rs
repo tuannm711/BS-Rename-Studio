@@ -3,6 +3,7 @@
 use crate::i18n::{is_en, num, set_english, tr, trs};
 use crate::jobs::{self, Bus, Msg, SourceJob};
 use crate::theme::{self, ic, pal, Tone};
+use crate::titlebar;
 use eframe::egui::{self, vec2, Align, Color32, CornerRadius, Frame, Layout, Margin, RichText, Sense, Stroke, Ui};
 use egui_extras::{Column, TableBuilder};
 use srs_core::exec::ExecReport;
@@ -62,6 +63,7 @@ pub enum QuickTab {
     Case,
     Clean,
     Ext,
+    Move,
 }
 
 pub struct QuickUi {
@@ -72,6 +74,7 @@ pub struct QuickUi {
     pub case: RuleKind,
     pub clean: RuleKind,
     pub ext: RuleKind,
+    pub move_to: RuleKind,
     pub add_number: bool,
 }
 
@@ -85,6 +88,7 @@ impl Default for QuickUi {
             case: RuleKind::default_case(),
             clean: RuleKind::default_normalize(),
             ext: RuleKind::default_extension(),
+            move_to: RuleKind::default_move_to(),
             add_number: false,
         }
     }
@@ -99,6 +103,7 @@ impl QuickUi {
             QuickTab::Case => &self.case,
             QuickTab::Clean => &self.clean,
             QuickTab::Ext => &self.ext,
+            QuickTab::Move => &self.move_to,
         }
     }
     pub fn primary_mut(&mut self) -> &mut RuleKind {
@@ -109,6 +114,7 @@ impl QuickUi {
             QuickTab::Case => &mut self.case,
             QuickTab::Clean => &mut self.clean,
             QuickTab::Ext => &mut self.ext,
+            QuickTab::Move => &mut self.move_to,
         }
     }
     pub fn rules(&self) -> Vec<Rule> {
@@ -128,6 +134,7 @@ impl QuickUi {
                 RuleKind::Case { .. } => QuickTab::Case,
                 RuleKind::Normalize { .. } => QuickTab::Clean,
                 RuleKind::Extension { .. } => QuickTab::Ext,
+                RuleKind::MoveTo { .. } => QuickTab::Move,
                 _ => QuickTab::Replace,
             };
             *self.primary_mut() = r.kind.clone();
@@ -227,6 +234,7 @@ pub struct HistUi {
     pub bad: Vec<(PathBuf, String)>,
     pub selected: Option<usize>,
     pub loading: bool,
+    pub loaded: Option<Instant>,
     pub findings: Option<(String, Vec<srs_core::history::DiskFinding>)>,
     pub preparing: bool,
     /// Derived data for the selected run, rebuilt only when the selection or the
@@ -264,10 +272,41 @@ pub enum Dialog {
     Confirm { prepared: Option<Prepared>, resume: bool, run_id: String },
     Message { title: String, body: String },
     ClearAll,
+    /// Updating closes the window, and files are open.
+    ConfirmUpdate,
+    UpdateFailed(String),
     DeletePreset { id: String, name: String },
     SavePreset { name: String, category: preset::Category, description: String },
     Skipped { items: Vec<(PathBuf, String)>, truncated: bool },
+    /// Files from the Explorer menu for a window that is already in use.
+    Incoming,
 }
+
+/// How this process was started.
+pub struct Start {
+    pub paths: Vec<PathBuf>,
+    pub from_menu: bool,
+    pub listener: Option<crate::handover::Listener>,
+    /// First start of a new version.
+    pub updated: bool,
+}
+
+/// Files that arrive from the Explorer menu while the window is open.
+#[derive(Default)]
+pub struct IncomingUi {
+    pub paths: Vec<PathBuf>,
+    first: Option<Instant>,
+    last: Option<Instant>,
+    /// The answer (add or not) for the rest of the same selection.
+    answer: Option<bool>,
+    /// Set while the window holds nothing but files from the menu: the rules it
+    /// started with, and those files.
+    untouched: Option<(String, HashSet<String>)>,
+    sort: bool,
+}
+
+/// Explorer starts the processes of one selection within this time of each other.
+const SAME_SELECTION: Duration = Duration::from_secs(3);
 
 pub struct Ws {
     pub name: String,
@@ -328,14 +367,20 @@ pub struct App {
     meta_merged: Instant,
     pub exec: Option<ExecState>,
     pub dialog: Option<Dialog>,
+    pub incoming: IncomingUi,
+    /// Created on the first visit to the Metadata screen.
+    pub thumbs: Option<crate::thumbs::Thumbs>,
+    pub explorer: crate::explorer::State,
+    pub update: crate::update::UpdateUi,
     toast: Option<(String, Tone, Instant)>,
     pub last_report: Option<String>,
     pub shots: Option<crate::shot::ShotPlan>,
 }
 
 impl App {
-    pub fn new(cc: &eframe::CreationContext<'_>) -> App {
+    pub fn new(cc: &eframe::CreationContext<'_>, start: Start) -> App {
         theme::install_fonts(&cc.egui_ctx);
+        titlebar::round_corners(cc);
         let s = Settings::load();
         set_english(s.language == srs_core::settings::Language::En);
         let (tx, rx) = channel();
@@ -378,6 +423,10 @@ impl App {
             meta_merged: Instant::now(),
             exec: None,
             dialog: None,
+            incoming: IncomingUi::default(),
+            thumbs: None,
+            explorer: crate::explorer::State::Off,
+            update: Default::default(),
             toast: None,
             last_report: None,
             shots: crate::shot::ShotPlan::from_env(),
@@ -396,9 +445,15 @@ impl App {
         app.reload_presets();
         // Paths on the command line (double-clicked .srsw, "Open with", shortcuts)
         // win over reopening the last workspace.
-        let args = paths_from_args(std::env::args_os().skip(1));
-        if !args.is_empty() {
-            app.open_paths(args);
+        if let Some(l) = start.listener {
+            let bus = app.bus.clone();
+            l.listen(move |p| bus.send(Msg::Incoming(p)));
+        }
+        if start.from_menu && !start.paths.is_empty() {
+            app.incoming.untouched = Some((app.source_sig(), HashSet::new()));
+            app.add_incoming(start.paths);
+        } else if !start.paths.is_empty() {
+            app.open_paths(start.paths);
         } else if app.s.reopen_last {
             if let Some(p) = app.s.last_workspace.clone() {
                 if p.exists() {
@@ -407,6 +462,10 @@ impl App {
             }
         }
         jobs::prune(app.s.journal_days);
+        if start.updated {
+            app.toast(trs(format!("Đã cập nhật lên phiên bản {}", env!("CARGO_PKG_VERSION")), format!("Updated to version {}", env!("CARGO_PKG_VERSION"))), Tone::Ok);
+        }
+        app.check_for_update_on_start();
         // Developer/test hooks: SRS_OPEN="D:\a;D:\b" adds inputs, SRS_SCREEN picks a screen.
         if let Ok(v) = std::env::var("SRS_OPEN") {
             app.add_inputs(v.split(';').filter(|s| !s.trim().is_empty()).map(PathBuf::from).collect());
@@ -468,7 +527,7 @@ impl App {
     pub fn rule_summary(&self) -> String {
         match self.ws.mode {
             Mode::Mapping => format!("Excel/CSV: {}", self.map.path.as_ref().map(|p| p.display().to_string()).unwrap_or_default()),
-            _ => self.active_rules().iter().filter(|r| r.enabled).map(|r| r.title_vi()).collect::<Vec<_>>().join(" → "),
+            _ => self.active_rules().iter().filter(|r| r.enabled).map(|r| r.title()).collect::<Vec<_>>().join(" → "),
         }
     }
 
@@ -500,6 +559,7 @@ impl App {
             Screen::Advanced => self.set_mode(Mode::Advanced),
             Screen::Mapping => self.set_mode(Mode::Mapping),
             Screen::History => self.load_history(),
+            Screen::Settings => self.explorer = crate::explorer::state(),
             Screen::Review => self.review.confirmed = false,
             _ => {}
         }
@@ -704,8 +764,11 @@ impl App {
                 }
             }
         }
-        // Renames never change a file's folder, so keep the scan order (by name
-        // within each folder) by re-sorting each run of same-folder entries.
+        // Numbering follows the list, so the list must keep the order a scan would
+        // give: folders in order, and names in order within each folder.
+        if done.iter().any(|(a, b)| a.parent() != b.parent()) {
+            sort_like_scan(files);
+        }
         let mut i = 0;
         while i < files.len() {
             let parent = files[i].path.parent().map(|p| p.to_path_buf());
@@ -837,13 +900,16 @@ impl App {
     // ------------------------------------------------------------------ execution
 
     pub fn start_rename(&mut self) {
+        self.incoming.untouched = None;
         let snapshot = self.ws.files.iter().map(|f| (f.id, (f.size, f.modified))).collect();
         let job = jobs::RenameJob {
             proposals: self.preview.proposals.clone(),
             snapshot,
-            label: format!("{} · {}", self.ws.name, self.mode_label()),
-            workspace: self.ws.path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| self.ws.name.clone()),
-            rule_summary: self.rule_summary(),
+            labels: srs_core::batch::RunLabels {
+                label: format!("{} · {}", self.ws.name, self.mode_label()),
+                workspace: self.ws.path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| self.ws.name.clone()),
+                rule_summary: self.rule_summary(),
+            },
         };
         let cancel = Arc::new(AtomicBool::new(false));
         self.exec = Some(ExecState { progress: None, cancel: cancel.clone(), kind: RunKind::Rename, started: Instant::now(), total: job.proposals.len() });
@@ -868,6 +934,16 @@ impl App {
         let mut got_meta = false;
         while let Ok(m) = self.rx.try_recv() {
             match m {
+                Msg::Incoming(p) => {
+                    let now = Instant::now();
+                    if self.incoming.last.is_none_or(|t| now - t > SAME_SELECTION) && self.incoming.paths.is_empty() {
+                        self.incoming.answer = None;
+                    }
+                    self.incoming.last = Some(now);
+                    self.incoming.first.get_or_insert(now);
+                    self.incoming.paths.extend(p);
+                }
+                Msg::Update(e) => self.update_event(e),
                 Msg::ScanProgress(n) => {
                     if let Some(s) = &mut self.scanning {
                         s.0 = n;
@@ -901,6 +977,10 @@ impl App {
                     if !self.scan_queue.is_empty() {
                         let q = std::mem::take(&mut self.scan_queue);
                         self.start_scan(q);
+                    } else if std::mem::take(&mut self.incoming.sort) {
+                        // The processes of a selection arrive in any order.
+                        sort_like_scan(Arc::make_mut(&mut self.ws.files).as_mut_slice());
+                        self.mark_dirty();
                     }
                 }
                 Msg::Meta(gen, v) => {
@@ -1006,6 +1086,7 @@ impl App {
                     self.hist.view = None;
                     self.hist.bad = bad;
                     self.hist.loading = false;
+                    self.hist.loaded = Some(Instant::now());
                     self.hist.selected = sel_id.and_then(|id| self.hist.runs.iter().position(|r| r.header.run_id == id)).or(if self.hist.runs.is_empty() { None } else { Some(0) });
                 }
                 Msg::Prepared { resume, run_id, result } => {
@@ -1082,8 +1163,12 @@ impl App {
         }
         set_english(self.s.language == srs_core::settings::Language::En);
         if self.s != self.saved {
-            if self.s.allow_gps != self.saved.allow_gps {
+            // Field notes and read errors are texts too.
+            if self.s.allow_gps != self.saved.allow_gps || self.s.language != self.saved.language {
                 self.reread_metadata();
+            }
+            if self.s.language != self.saved.language && crate::explorer::state() == crate::explorer::State::On {
+                let _ = crate::explorer::register(is_en());
             }
             if let Err(e) = self.s.save() {
                 self.toast(format!("{}: {e}", tr("Không lưu được cài đặt", "Could not save settings")), Tone::Err);
@@ -1111,6 +1196,53 @@ impl App {
             self.go(Screen::Quick);
         }
         self.open_paths(dropped);
+    }
+
+    /// Files sent over by other processes of the same Explorer selection.
+    fn handle_incoming(&mut self, ctx: &egui::Context) {
+        let (Some(first), Some(last)) = (self.incoming.first, self.incoming.last) else { return };
+        if self.exec.is_some() || self.dialog.is_some() {
+            return;
+        }
+        // They come one by one: take them in larger portions.
+        let wait = Duration::from_millis(200);
+        if last.elapsed() < wait && first.elapsed() < Duration::from_secs(1) {
+            ctx.request_repaint_after(wait);
+            return;
+        }
+        let empty = self.ws.files.is_empty() && self.scanning.is_none();
+        let answer = if empty || self.is_untouched() { Some(true) } else { self.incoming.answer };
+        ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        match answer {
+            Some(add) => self.answer_incoming(add),
+            None => self.dialog = Some(Dialog::Incoming),
+        }
+    }
+
+    pub fn answer_incoming(&mut self, add: bool) {
+        self.incoming.answer = Some(add);
+        self.incoming.first = None;
+        let paths = std::mem::take(&mut self.incoming.paths);
+        if add && !paths.is_empty() {
+            self.add_incoming(paths);
+        }
+    }
+
+    fn add_incoming(&mut self, paths: Vec<PathBuf>) {
+        if let Some((_, known)) = &mut self.incoming.untouched {
+            known.extend(paths.iter().map(|p| names::fold_path(p)));
+        }
+        if !self.screen.is_workspace() {
+            self.go(Screen::Quick);
+        }
+        self.incoming.sort = true;
+        self.add_inputs(paths);
+    }
+
+    /// Opened from the Explorer menu, and nothing was done in it since.
+    fn is_untouched(&self) -> bool {
+        self.incoming.untouched.as_ref().is_some_and(|(sig, known)| *sig == self.source_sig() && self.ws.path.is_none() && self.ws.excluded.is_empty() && self.ws.inputs.iter().all(|p| known.contains(&names::fold_path(p))))
     }
 
     /// Open a single `.srsw` as a workspace; add anything else to the file list.
@@ -1147,7 +1279,7 @@ impl App {
                 continue;
             }
             if !q.is_empty() {
-                let hit = names::fold(&f.rel_path()).contains(&q) || r.map(|r| names::fold(&r.new_name).contains(&q)).unwrap_or(false);
+                let hit = names::fold(&f.rel_path()).contains(&q) || r.map(|r| names::fold(&r.new_name).contains(&q) || r.dest_dir.as_ref().is_some_and(|d| names::fold(&dest_label(f, d)).contains(&q))).unwrap_or(false);
                 if !hit {
                     continue;
                 }
@@ -1160,13 +1292,57 @@ impl App {
     }
 }
 
+/// Order of a scan: each added folder in turn, the files of a folder before its
+/// subfolders, everything by name.
+fn sort_like_scan(files: &mut [FileEntry]) {
+    let mut roots: HashMap<PathBuf, usize> = HashMap::new();
+    for f in files.iter() {
+        let n = roots.len();
+        roots.entry(f.root.clone()).or_insert(n);
+    }
+    files.sort_by_cached_key(|f| {
+        let dirs: Vec<std::ffi::OsString> = f.parent().strip_prefix(&f.root).unwrap_or(f.parent()).components().map(|c| c.as_os_str().to_os_string()).collect();
+        (roots[&f.root], dirs, f.path.file_name().map(|n| n.to_os_string()))
+    });
+}
+
+/// `to` as shown next to `from`: only the name when the folder is the same, with
+/// the folders that differ in front of it when the file moved.
+pub fn target_label(from: &Path, to: &Path) -> String {
+    let (Some(a), Some(b)) = (from.parent(), to.parent()) else { return file_name(to) };
+    if a == b {
+        return file_name(to);
+    }
+    let common = b.ancestors().find(|x| a.starts_with(x)).unwrap_or(Path::new(""));
+    match to.strip_prefix(common) {
+        // Moved up: say so, the name alone would look like a rename.
+        Ok(rel) if rel.components().count() == 1 => format!("..{}{}", std::path::MAIN_SEPARATOR, file_name(to)),
+        Ok(rel) => rel.display().to_string(),
+        Err(_) => to.display().to_string(),
+    }
+}
+
+/// A folder relative to the added folder that holds it.
+pub fn folder_label(inputs: &[PathBuf], d: &Path) -> String {
+    inputs.iter().find_map(|i| d.strip_prefix(i).ok()).filter(|r| !r.as_os_str().is_empty()).unwrap_or(d).display().to_string()
+}
+
+/// A destination folder relative to the folder the user added.
+pub fn dest_label(f: &FileEntry, dest: &Path) -> String {
+    match dest.strip_prefix(&f.root) {
+        Ok(r) if r.as_os_str().is_empty() => ".".into(),
+        Ok(r) => r.display().to_string(),
+        Err(_) => dest.display().to_string(),
+    }
+}
+
 fn single_workspace(paths: &[PathBuf]) -> bool {
     matches!(paths, [p] if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("srsw")))
 }
 
 /// Command-line arguments as absolute paths. Relative ones are resolved now,
 /// because a workspace or journal must never depend on the current directory.
-fn paths_from_args(args: impl Iterator<Item = std::ffi::OsString>) -> Vec<PathBuf> {
+pub fn paths_from_args(args: impl Iterator<Item = std::ffi::OsString>) -> Vec<PathBuf> {
     args.filter(|a| !a.is_empty()).map(|a| std::path::absolute(&a).unwrap_or_else(|_| PathBuf::from(a))).collect()
 }
 
@@ -1208,6 +1384,7 @@ pub fn reveal(path: &Path) {
     }
 }
 
+/// Open a folder in Explorer, or an address in the browser.
 pub fn open_folder(path: &Path) {
     #[cfg(windows)]
     {
@@ -1245,25 +1422,19 @@ impl App {
             return;
         }
         ui.push_id(salt, |ui| {
-            let mut tb = TableBuilder::new(ui)
-                .striped(false)
-                .resizable(true)
-                .sense(Sense::click())
-                .cell_layout(Layout::left_to_right(Align::Center))
-                .column(Column::exact(30.0))
-                .column(Column::remainder().at_least(150.0).clip(true))
-                .column(Column::exact(20.0))
-                .column(Column::remainder().at_least(150.0).clip(true))
-                .column(Column::initial(140.0).at_least(60.0).clip(true));
-            if show_status {
-                tb = tb.column(Column::exact(124.0));
-            }
+            // Without a folder column, the new name shows where a file moves to.
+            let narrow = is_narrow(ui);
+            let tb = file_columns(ui, narrow, show_status);
             tb.header(30.0, |mut h| {
                 h.col(|_| {});
                 h.col(|ui| theme::caption(ui, tr("Tên hiện tại", "Current name")));
-                h.col(|_| {});
+                if !narrow {
+                    h.col(|_| {});
+                }
                 h.col(|ui| theme::caption(ui, tr("Tên mới", "New name")));
-                h.col(|ui| theme::caption(ui, tr("Thư mục", "Folder")));
+                if !narrow {
+                    h.col(|ui| theme::caption(ui, tr("Thư mục", "Folder")));
+                }
                 if show_status {
                     h.col(|ui| theme::caption(ui, tr("Trạng thái", "Status")));
                 }
@@ -1284,18 +1455,23 @@ impl App {
                         ui.label(theme::icon(kind_icon(f.kind), 13.0, p.text3));
                         ui.add(egui::Label::new(RichText::new(f.name()).color(p.text)).truncate()).on_hover_text(f.path.display().to_string());
                     });
-                    row.col(|ui| {
-                        ui.label(theme::icon(ic::RIGHT, 9.0, p.text3));
-                    });
+                    if !narrow {
+                        row.col(|ui| {
+                            ui.label(theme::icon(ic::RIGHT, 9.0, p.text3));
+                        });
+                    }
                     row.col(|ui| match r {
                         Some(r) => {
-                            let (txt, color) = match r.status {
+                            let (mut txt, color) = match r.status {
                                 Status::Ok | Status::Warning => (r.new_name.clone(), p.accent_dark),
                                 Status::Error => (r.new_name.clone(), Tone::Err.colors().1),
                                 Status::Pending => (tr("Đang đọc metadata…", "Reading metadata…").to_string(), p.text3),
                                 Status::Excluded => ("—".to_string(), p.text3),
                                 _ => (r.new_name.clone(), p.text3),
                             };
+                            if let Some(dest) = r.dest_dir.as_ref().filter(|_| narrow) {
+                                txt = format!("{}\\{txt}", dest_label(f, dest));
+                            }
                             let rt = if matches!(r.status, Status::Ok | Status::Warning) { theme::semi(txt).color(color) } else { RichText::new(txt).color(color) };
                             let resp = ui.add(egui::Label::new(rt).truncate());
                             if !r.vi.is_empty() {
@@ -1306,10 +1482,18 @@ impl App {
                             ui.label(RichText::new(if fresh { "" } else { "…" }).color(p.text3));
                         }
                     });
-                    row.col(|ui| {
-                        let d = f.rel_dir();
-                        ui.add(egui::Label::new(RichText::new(if d.is_empty() { ".".to_string() } else { d }).color(p.text3).size(13.0)).truncate());
-                    });
+                    if !narrow {
+                        row.col(|ui| {
+                            let d = f.rel_dir();
+                            if let Some(dest) = r.and_then(|r| r.dest_dir.as_ref()) {
+                                ui.label(theme::icon(ic::RIGHT, 9.0, p.accent));
+                                ui.add(egui::Label::new(theme::semi(dest_label(f, dest)).color(p.accent_dark).size(13.0)).truncate())
+                                    .on_hover_text(trs(format!("Từ: {}\nĐến: {}", f.parent().display(), dest.display()), format!("From: {}\nTo: {}", f.parent().display(), dest.display())));
+                                return;
+                            }
+                            ui.add(egui::Label::new(RichText::new(if d.is_empty() { ".".to_string() } else { d }).color(p.text3).size(13.0)).truncate());
+                        });
+                    }
                     if show_status {
                         row.col(|ui| {
                             if let Some(r) = r {
@@ -1362,8 +1546,10 @@ impl App {
         egui::SidePanel::left("nav")
             .exact_width(250.0)
             .resizable(false)
-            .frame(Frame::new().fill(p.nav_bg).stroke(Stroke::new(1.0_f32, p.border)).inner_margin(Margin { left: 14, right: 14, top: 18, bottom: 14 }))
+            .frame(Frame::new().fill(p.nav_bg).inner_margin(Margin { left: 14, right: 14, top: 18, bottom: 14 }))
             .show(ctx, |ui| {
+                let logo = egui::Rect::from_min_size(ui.max_rect().min, vec2(ui.available_width(), 38.0));
+                titlebar::drag_area(ctx, &ui.interact(logo, ui.id().with("logo"), Sense::click_and_drag()));
                 ui.horizontal(|ui| {
                     let (r, _) = ui.allocate_exact_size(vec2(38.0, 38.0), Sense::hover());
                     ui.painter().rect_filled(r, CornerRadius::same(11), p.accent);
@@ -1406,8 +1592,14 @@ impl App {
                         self.go(*scr);
                     }
                 }
-                ui.with_layout(Layout::bottom_up(Align::LEFT), |ui| {
-                    let (bg, fg) = theme::tile(1);
+                // The smallest window has room for one of the two cards.
+                let both = ui.available_height() > 220.0;
+                egui::TopBottomPanel::bottom("nav-notes").frame(Frame::NONE).show_separator_line(false).show_inside(ui, |ui| {
+                    self.update_card(ui);
+                    if self.update.available.is_some() && !both {
+                        return;
+                    }
+                    let (_, fg) = theme::tile(1);
                     theme::soft_card(if p.dark { p.subtle } else { Color32::from_rgb(0xF5, 0xF2, 0xFF) }).show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.horizontal(|ui| {
@@ -1422,32 +1614,51 @@ impl App {
                             .size(12.0)
                             .color(p.text2),
                         );
-                        let _ = bg;
                     });
                 });
             });
     }
 
+    /// Above the note at the bottom of the sidebar, while there is a newer version.
+    fn update_card(&mut self, ui: &mut Ui) {
+        let Some(v) = self.update.available else { return };
+        let p = pal();
+        let (bg, fg) = Tone::Accent.colors();
+        theme::soft_card(bg).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.label(theme::icon(ic::DOWNLOAD, 15.0, fg));
+                ui.label(theme::semi(trs(format!("Có phiên bản {v}"), format!("Version {v} is available"))).size(13.0).color(p.text));
+            });
+            ui.add_space(2.0);
+            ui.horizontal(|ui| {
+                if ui.add(theme::primary(tr("Cập nhật", "Update"))).clicked() {
+                    self.request_update();
+                }
+                if ui.add(theme::secondary(tr("Có gì mới", "What’s new"))).clicked() {
+                    open_folder(Path::new(&v.page()));
+                }
+            });
+        });
+        ui.add_space(4.0);
+    }
+
+    /// One click, unless closing the window would lose something.
+    pub fn request_update(&mut self) {
+        if self.has_files() {
+            self.dialog = Some(Dialog::ConfirmUpdate);
+        } else {
+            self.start_update();
+        }
+    }
+
     fn topbar(&mut self, ctx: &egui::Context) {
         let p = pal();
         egui::TopBottomPanel::top("top")
-            .exact_height(64.0)
-            .frame(Frame::new().fill(p.surface).stroke(Stroke::new(1.0_f32, p.border)).inner_margin(Margin::symmetric(20, 12)))
+            .exact_height(54.0)
+            .frame(Frame::new().fill(p.surface).inner_margin(Margin { left: 20, right: 20, top: 4, bottom: 12 }))
             .show(ctx, |ui| {
                 ui.horizontal_centered(|ui| {
-                    ui.vertical(|ui| {
-                        ui.spacing_mut().item_spacing.y = 0.0;
-                        ui.label(theme::semi(&self.ws.name).size(15.0).color(p.text));
-                        let sub = if self.ws.inputs.is_empty() {
-                            tr("Chưa có thư mục", "No folder yet").to_string()
-                        } else {
-                            let first = self.ws.inputs[0].display().to_string();
-                            if self.ws.inputs.len() > 1 { format!("{first} +{}", self.ws.inputs.len() - 1) } else { first }
-                        };
-                        ui.add(egui::Label::new(RichText::new(sub).size(12.0).color(p.text3)).truncate());
-                    });
-                    ui.add_space(8.0);
-                    theme::badge(ui, &format!("{} · {}", tr("Nguồn tên", "Naming"), self.mode_label()), Tone::Accent);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.menu_button(theme::icon(ic::SAVE, 14.0, p.text2), |ui| {
                             if ui.button(tr("Workspace mới", "New workspace")).clicked() {
@@ -1490,14 +1701,14 @@ impl App {
                                 self.add_inputs(v);
                             }
                         }
-                        if self.has_files() {
-                            let room = ui.available_width() - 40.0;
-                            if room > 90.0 {
-                                ui.add_space(6.0);
-                                ui.add(egui::TextEdit::singleline(&mut self.search).hint_text(tr("Tìm theo tên hoặc thư mục…", "Search name or folder…")).desired_width(room.min(240.0)));
-                                ui.label(theme::icon(ic::SEARCH, 13.0, p.text3));
-                            }
-                        }
+                        let sub = match self.ws.inputs.as_slice() {
+                            [] => tr("Chưa có thư mục", "No folder yet").to_string(),
+                            [one] => one.display().to_string(),
+                            [first, rest @ ..] => format!("{} +{}", first.display(), rest.len()),
+                        };
+                        let mode = format!("{} · {}", tr("Nguồn tên", "Naming"), self.mode_label());
+                        let search = self.has_files().then_some(&mut self.search);
+                        title_and_search(ui, &self.ws.name, &sub, &mode, search);
                     });
                 });
             });
@@ -1507,7 +1718,7 @@ impl App {
         let p = pal();
         egui::TopBottomPanel::bottom("status")
             .exact_height(58.0)
-            .frame(Frame::new().fill(p.surface).stroke(Stroke::new(1.0_f32, p.border)).inner_margin(Margin::symmetric(20, 10)))
+            .frame(Frame::new().fill(p.surface).inner_margin(Margin::symmetric(20, 10)))
             .show(ctx, |ui| {
                 ui.horizontal_centered(|ui| {
                     let c = self.preview.counts.clone();
@@ -1543,18 +1754,19 @@ impl App {
                                 self.go(Screen::Review);
                             }
                         }
+                        // from right to left
                         let filters = [
-                            (Filter::All, tr("Tất cả", "All")),
-                            (Filter::Changes, tr("Sẽ đổi", "Changes")),
-                            (Filter::Warnings, tr("Cảnh báo", "Warnings")),
-                            (Filter::Errors, tr("Lỗi", "Errors")),
                             (Filter::Pending, tr("Chờ/bỏ qua", "Waiting")),
+                            (Filter::Errors, tr("Lỗi", "Errors")),
+                            (Filter::Warnings, tr("Cảnh báo", "Warnings")),
+                            (Filter::Changes, tr("Sẽ đổi", "Changes")),
+                            (Filter::All, tr("Tất cả", "All")),
                         ];
-                        ui.add_space(10.0);
-                        for (f, l) in filters.iter().rev() {
-                            if theme::chip(ui, l, self.filter == *f).clicked() {
-                                self.filter = *f;
-                            }
+                        if self.screen != Screen::Review {
+                            ui.add_space(10.0);
+                        }
+                        if let Some(f) = theme::choice_row(ui, true, &filters, |f| f == self.filter) {
+                            self.filter = f;
                         }
                     });
                 });
@@ -1569,7 +1781,7 @@ impl App {
         }
         let (bg, fg) = tone.colors();
         let p = pal();
-        egui::Area::new(egui::Id::new("toast")).anchor(egui::Align2::RIGHT_BOTTOM, vec2(-24.0, -76.0)).order(egui::Order::Foreground).show(ctx, |ui| {
+        toast_area(ctx).show(ctx, |ui| {
             Frame::new()
                 .fill(p.surface)
                 .stroke(Stroke::new(1.0_f32, p.border))
@@ -1583,7 +1795,7 @@ impl App {
                             Tone::Err | Tone::Warn => ic::WARN,
                             _ => ic::INFO,
                         };
-                        Frame::new().fill(bg).corner_radius(CornerRadius::same(8)).inner_margin(Margin::same(6)).show(ui, |ui| ui.label(theme::icon(g, 12.0, fg)));
+                        theme::icon_tile(ui, bg, fg, g, 26.0);
                         ui.label(RichText::new(t.as_str()).color(p.text));
                     });
                 });
@@ -1624,6 +1836,11 @@ impl App {
 }
 
 impl eframe::App for App {
+    /// Seen for a moment while the window grows.
+    fn clear_color(&self, _: &egui::Visuals) -> [f32; 4] {
+        pal().canvas.to_normalized_gamma_f32()
+    }
+
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         self.shot_raw_input(raw_input);
     }
@@ -1632,7 +1849,8 @@ impl eframe::App for App {
         self.sync_settings(ctx);
         self.poll();
         self.handle_drops(ctx);
-        if self.dialog.is_none() && self.exec.is_none() {
+        self.handle_incoming(ctx);
+        if self.dialog.is_none() && self.exec.is_none() && self.update.job.is_none() {
             self.shortcuts(ctx);
         }
         self.schedule_preview(ctx);
@@ -1642,6 +1860,7 @@ impl eframe::App for App {
 
         self.nav(ctx);
         let ws = self.screen.is_workspace();
+        titlebar::strip(ctx, if ws { pal().surface } else { pal().canvas });
         if ws {
             self.topbar(ctx);
             if self.has_files() {
@@ -1661,6 +1880,8 @@ impl eframe::App for App {
         self.dialogs(ctx);
         self.toast_ui(ctx);
         self.drop_overlay(ctx);
+        titlebar::controls(ctx);
+        titlebar::resize_edges(ctx);
         self.drive_shots(ctx);
         let _ = is_en();
     }
@@ -1671,9 +1892,76 @@ pub fn central_frame() -> Frame {
     Frame::new().fill(pal().canvas).inner_margin(Margin::same(20))
 }
 
+/// Frame of the panels at the side; `theme::side_scroll` leaves the rest of the
+/// right margin free. No stroke: egui adds its width to the panel, which left a
+/// dark gap next to it. The panel draws its own separator line.
 pub fn side_frame() -> Frame {
+    Frame::new().fill(pal().surface).inner_margin(Margin { left: 18, right: 18 - theme::SCROLL_STRIP, top: 18, bottom: 18 })
+}
+
+/// The part of the top bar next to its buttons, from right to left: search box,
+/// naming mode, workspace name and path. The search box takes the room it needs
+/// to show its placeholder; a long path is shortened instead.
+/// Returns the rectangle of the search box.
+fn title_and_search(ui: &mut Ui, name: &str, sub: &str, mode: &str, search: Option<&mut String>) -> Option<egui::Rect> {
+    const TITLE: f32 = 150.0;
+    const SEARCH: f32 = 250.0;
     let p = pal();
-    Frame::new().fill(p.surface).stroke(Stroke::new(1.0_f32, p.border)).inner_margin(Margin::same(18))
+    let gap = ui.spacing().item_spacing.x;
+    let badge = theme::badge_width(ui, mode);
+    let field = search.map(|text| {
+        let hint = tr("Tìm theo tên hoặc thư mục…", "Search name or folder…");
+        let need = theme::input_width(ui, hint);
+        ui.add_space(6.0);
+        let icon = 13.0 + 6.0;
+        let room = ui.available_width() - TITLE - badge - icon - 4.0 * gap;
+        let r = ui.add(theme::input_sized(text, hint, room.clamp(need, SEARCH.max(need))));
+        ui.label(theme::icon(ic::SEARCH, 13.0, p.text3));
+        ui.add_space(6.0);
+        theme::input_rect(&r)
+    });
+    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+        let width = (ui.available_width() - badge - 2.0 * gap).max(0.0);
+        ui.vertical(|ui| {
+            ui.set_max_width(width);
+            ui.spacing_mut().item_spacing.y = 0.0;
+            ui.add(egui::Label::new(theme::semi(name).size(15.0).color(p.text)).truncate());
+            ui.add(egui::Label::new(RichText::new(sub).size(12.0).color(p.text3)).truncate());
+        });
+        theme::badge(ui, mode, Tone::Accent);
+    });
+    field
+}
+
+/// Too narrow for the folder column of the file table: with it, the columns need
+/// 654 px. The smallest window leaves about 410 px next to the side panel.
+fn is_narrow(ui: &Ui) -> bool {
+    ui.available_width() < 660.0
+}
+
+fn file_columns(ui: &mut Ui, narrow: bool, show_status: bool) -> TableBuilder<'_> {
+    let resized = theme::width_changed(ui);
+    let name = || Column::remainder().at_least(if narrow { 80.0 } else { 150.0 }).clip(true);
+    let mut tb = TableBuilder::new(ui).striped(false).resizable(true).sense(Sense::click()).cell_layout(Layout::left_to_right(Align::Center)).column(Column::exact(30.0)).column(name());
+    if !narrow {
+        tb = tb.column(Column::exact(20.0));
+    }
+    tb = tb.column(name());
+    if !narrow {
+        tb = tb.column(Column::initial(140.0).at_least(60.0).clip(true));
+    }
+    if show_status {
+        tb = tb.column(Column::exact(if narrow { 110.0 } else { 124.0 }));
+    }
+    if resized {
+        tb.reset();
+    }
+    tb
+}
+
+/// Messages appear at the bottom of the list, not on top of the settings beside it.
+fn toast_area(ctx: &egui::Context) -> egui::Area {
+    egui::Area::new(egui::Id::new("toast")).constrain_to(ctx.available_rect()).anchor(egui::Align2::RIGHT_BOTTOM, vec2(-20.0, -20.0)).order(egui::Order::Foreground)
 }
 
 #[cfg(test)]
@@ -1694,5 +1982,87 @@ mod open_tests {
         assert!(!single_workspace(&p(&["lo.srsw", "a.jpg"])));
         assert!(!single_workspace(&p(&["a.jpg"])));
         assert!(!single_workspace(&[]));
+    }
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+
+    fn frame(width: f32, mut add: impl FnMut(&egui::Context)) {
+        let ctx = egui::Context::default();
+        theme::install_fonts(&ctx);
+        theme::apply(&ctx, false, 0);
+        for _ in 0..3 {
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(width, 700.0));
+            let _ = ctx.run(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, &mut add);
+        }
+    }
+
+    #[test]
+    fn a_long_path_does_not_squeeze_the_search_box() {
+        let path = r"C:\Users\someone\AppData\Local\Temp\a very long folder name\another one\Ảnh Huế";
+        // The top bar in the smallest window (1100) and in the default one (1440).
+        for width in [810.0, 1150.0] {
+            let mut seen = None;
+            frame(width, |ctx| {
+                egui::CentralPanel::default().frame(Frame::NONE).show(ctx, |ui| {
+                    assert_eq!(ui.available_width(), width);
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.add(egui::Button::new(theme::icon(ic::SAVE, 14.0, Color32::BLACK)));
+                        ui.add(theme::icon_text(ic::DOC, "Thêm file"));
+                        let last = ui.add(theme::primary_icon(ic::FOLDER, "Thêm thư mục")).rect;
+                        let need = theme::input_width(ui, tr("Tìm theo tên hoặc thư mục…", "Search name or folder…"));
+                        let field = title_and_search(ui, "Workspace mới", path, "Nguồn tên · Quy tắc nâng cao", Some(&mut String::new())).unwrap();
+                        seen = Some((need, field, last, ui.min_rect()));
+                    });
+                });
+            });
+            let (need, field, last, all) = seen.unwrap();
+            assert!(field.width() >= need - 0.5, "{width}: the box is {} wide and needs {need}", field.width());
+            assert!(field.right() <= last.left(), "{width}: {field:?} covers {last:?}");
+            assert!(all.left() >= -0.5, "{width}: the bar runs out of the window: {all:?}");
+            assert_eq!(field.height(), theme::CONTROL_H);
+        }
+    }
+
+    #[test]
+    fn the_file_table_fits_also_after_the_window_got_smaller() {
+        let ctx = egui::Context::default();
+        theme::install_fonts(&ctx);
+        theme::apply(&ctx, false, 0);
+        // from large to small, with the same columns (reset needed) and with fewer
+        for width in [2100.0, 2100.0, 670.0, 670.0, 650.0, 650.0, 408.0, 408.0, 790.0, 790.0] {
+            let mut last = 0.0;
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(width, 700.0));
+            let _ = ctx.run(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ctx| {
+                egui::CentralPanel::default().frame(Frame::NONE).show(ctx, |ui| {
+                    let narrow = is_narrow(ui);
+                    let columns = if narrow { 4 } else { 6 };
+                    let table = file_columns(ui, narrow, true).header(30.0, |mut h| {
+                        for _ in 0..columns {
+                            h.col(|ui| last = ui.max_rect().right());
+                        }
+                    });
+                    table.body(|_| {}); // stores the widths
+                });
+            });
+            assert!((last - width).abs() < 1.0, "in {width} px the last column ends at {last}");
+        }
+    }
+
+    #[test]
+    fn a_message_stays_off_the_side_panel() {
+        let mut seen = None;
+        frame(1100.0, |ctx| {
+            egui::TopBottomPanel::bottom("status").exact_height(58.0).show(ctx, |_| {});
+            let side = egui::SidePanel::right("side").exact_width(360.0).show(ctx, |_| {}).response.rect;
+            egui::CentralPanel::default().show(ctx, |_| {});
+            let toast = toast_area(ctx).show(ctx, |ui| ui.allocate_exact_size(vec2(200.0, 40.0), Sense::hover())).response.rect;
+            seen = Some((toast, side));
+        });
+        let (toast, side) = seen.unwrap();
+        assert!(toast.right() <= side.left() && toast.bottom() <= 700.0 - 58.0, "{toast:?} vs {side:?}");
+        assert!(toast.width() >= 200.0, "{toast:?}");
     }
 }

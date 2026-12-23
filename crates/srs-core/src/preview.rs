@@ -12,6 +12,7 @@ use crate::plan::{self, Check, DiskView, Plan, Proposal};
 use crate::rules::{Compiled, FileCtx, Outcome, Rule, RuleError, StepTrace};
 use crate::template::TimePolicy;
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Status {
@@ -22,6 +23,21 @@ pub enum Status {
     Pending,
     Skipped,
     Excluded,
+}
+
+impl Status {
+    /// Stable name for scripts.
+    pub fn code(self) -> &'static str {
+        match self {
+            Status::Unchanged => "unchanged",
+            Status::Ok => "ok",
+            Status::Warning => "warning",
+            Status::Error => "error",
+            Status::Pending => "pending",
+            Status::Skipped => "skipped",
+            Status::Excluded => "excluded",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -37,6 +53,8 @@ pub struct Row {
     pub case_only: bool,
     pub steps: Vec<StepTrace>,
     pub source_row: Option<usize>,
+    /// Folder the file moves to; `None` when it stays where it is.
+    pub dest_dir: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -50,10 +68,12 @@ pub struct Counts {
     pub unchanged: usize,
     pub excluded: usize,
     pub via_temp: usize,
+    /// Files that change folder.
+    pub moving: usize,
 }
 
 impl Counts {
-    /// Files that will actually be renamed.
+    /// Files that will actually be renamed or moved.
     pub fn changes(&self) -> usize {
         self.ok + self.warning
     }
@@ -76,6 +96,8 @@ pub struct Preview {
     pub proposals: Vec<Proposal>,
     pub plan: Plan,
     pub counts: Counts,
+    /// Folders the run will create.
+    pub new_dirs: Vec<PathBuf>,
     pub rule_error: Option<RuleError>,
 }
 
@@ -86,11 +108,12 @@ impl Preview {
 }
 
 fn row(id: u64, name: String, status: Status) -> Row {
-    Row { id, new_name: name, status, code: "", vi: String::new(), en: String::new(), chain: false, via_temp: false, case_only: false, steps: vec![], source_row: None }
+    Row { id, new_name: name, status, code: "", vi: String::new(), en: String::new(), chain: false, via_temp: false, case_only: false, steps: vec![], source_row: None, dest_dir: None }
 }
 
 pub fn compute(files: &[FileEntry], excluded: &HashSet<u64>, meta: &HashMap<u64, MetadataRecord>, source: Source, opts: Options, disk: &dyn DiskView) -> Preview {
     let mut out = Preview::default();
+    let mut moves_files = false;
     // 1. evaluate names
     let mut rows: Vec<Row> = match source {
         Source::Rules(rules) => {
@@ -105,6 +128,7 @@ pub fn compute(files: &[FileEntry], excluded: &HashSet<u64>, meta: &HashMap<u64,
             };
             let active: Vec<&FileEntry> = files.iter().filter(|f| !excluded.contains(&f.id)).collect();
             let ctxs: Vec<FileCtx> = active.iter().map(|f| FileCtx { entry: f, meta: meta.get(&f.id), table: None }).collect();
+            moves_files = compiled.moves_files();
             let results = compiled.eval_all(&ctxs, opts.time_policy);
             let mut by_id: HashMap<u64, crate::rules::EvalResult> = active.iter().map(|f| f.id).zip(results).collect();
             files
@@ -117,6 +141,7 @@ pub fn compute(files: &[FileEntry], excluded: &HashSet<u64>, meta: &HashMap<u64,
                     let mut x = match r.outcome {
                         Outcome::Name(n) => {
                             let mut x = row(f.id, n, Status::Ok);
+                            x.dest_dir = r.dest.filter(|d| crate::names::fold_path(d) != crate::names::fold_path(f.parent()));
                             if let Some((vi, en)) = r.warnings.first() {
                                 x.status = Status::Warning;
                                 x.code = "RULE_WARNING";
@@ -156,6 +181,19 @@ pub fn compute(files: &[FileEntry], excluded: &HashSet<u64>, meta: &HashMap<u64,
             .collect(),
     };
 
+    // A pipeline with a move step works on files only: the paths of the files inside a
+    // folder would change under it if the folder were renamed in the same run.
+    if moves_files {
+        for (r, f) in rows.iter_mut().zip(files).filter(|(r, f)| f.is_dir && matches!(r.status, Status::Ok | Status::Warning) && r.new_name != f.name()) {
+            *r = Row {
+                code: "MOVE_FILES_ONLY",
+                vi: "Không đổi tên thư mục trong cùng lần chạy có bước “Chuyển vào thư mục”".into(),
+                en: "Folders cannot be renamed in a run that moves files into folders".into(),
+                ..row(f.id, r.new_name.clone(), Status::Error)
+            };
+        }
+    }
+
     // 2. unchanged + extension policy
     let pos: HashMap<u64, usize> = files.iter().enumerate().map(|(i, f)| (f.id, i)).collect();
     for r in rows.iter_mut() {
@@ -163,7 +201,7 @@ pub fn compute(files: &[FileEntry], excluded: &HashSet<u64>, meta: &HashMap<u64,
             continue;
         }
         let f = &files[pos[&r.id]];
-        if r.new_name == f.name() {
+        if r.new_name == f.name() && r.dest_dir.is_none() {
             if r.status == Status::Ok {
                 r.status = Status::Unchanged;
             }
@@ -194,7 +232,7 @@ pub fn compute(files: &[FileEntry], excluded: &HashSet<u64>, meta: &HashMap<u64,
         .iter()
         .map(|&i| {
             let f = &files[pos[&rows[i].id]];
-            Proposal { id: f.id, source: f.path.clone(), new_name: rows[i].new_name.clone(), is_dir: f.is_dir }
+            Proposal { id: f.id, source: f.path.clone(), new_name: rows[i].new_name.clone(), is_dir: f.is_dir, dest_dir: rows[i].dest_dir.clone() }
         })
         .collect();
     let checks = plan::validate(&props, disk);
@@ -224,6 +262,7 @@ pub fn compute(files: &[FileEntry], excluded: &HashSet<u64>, meta: &HashMap<u64,
     }
     // 4. plan (to know which rows go through a temporary name)
     out.plan = plan::build_plan(&valid, disk, "prev");
+    out.new_dirs = out.plan.new_folders();
     let temps = out.plan.temp_items();
     for r in rows.iter_mut() {
         if temps.contains(&r.id) {
@@ -250,6 +289,9 @@ fn count(rows: &[Row]) -> Counts {
         }
         if r.via_temp {
             c.via_temp += 1;
+        }
+        if r.dest_dir.is_some() && matches!(r.status, Status::Ok | Status::Warning) {
+            c.moving += 1;
         }
     }
     c

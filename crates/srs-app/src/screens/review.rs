@@ -13,7 +13,7 @@ impl App {
         let c = self.preview.counts.clone();
         let fresh = self.preview_fresh();
         egui::SidePanel::right("review_panel").exact_width(380.0).resizable(false).frame(side_frame()).show(ctx, |ui| {
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            theme::side_scroll(ui, |ui| {
                 theme::h2(ui, tr("Xác nhận đổi tên", "Confirm renaming"));
                 ui.add_space(4.0);
                 for (g, vi, en) in [
@@ -51,12 +51,31 @@ impl App {
                             ui.label(RichText::new(trs(format!("{} file có cảnh báo — hãy xem lại cột Trạng thái.", num(c.warning)), format!("{} files have warnings — check the Status column.", num(c.warning)))).size(12.5).color(Tone::Warn.colors().1));
                         });
                     }
+                    if c.moving > 0 {
+                        theme::soft_card(Tone::Accent.colors().0).show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.label(RichText::new(trs(format!("{} file sẽ chuyển sang thư mục khác.", num(c.moving)), format!("{} files will move to another folder.", num(c.moving)))).size(12.5));
+                            let dirs = &self.preview.new_dirs;
+                            if !dirs.is_empty() {
+                                ui.label(RichText::new(trs(format!("Sẽ tạo {} thư mục:", num(dirs.len())), format!("{} folders will be created:", num(dirs.len())))).size(12.5));
+                                egui::ScrollArea::vertical().id_salt("new_dirs").max_height(110.0).show_rows(ui, 16.0, dirs.len(), |ui, rows| {
+                                    for d in &dirs[rows] {
+                                        ui.add(egui::Label::new(RichText::new(crate::app::folder_label(&self.ws.inputs, d)).size(12.0).color(p.text2)).truncate()).on_hover_text(d.display().to_string());
+                                    }
+                                });
+                            }
+                        });
+                    }
                     ui.add_space(6.0);
                     ui.add(theme::Check::new(&mut self.review.confirmed, theme::semi(trs(format!("Tôi đã xem lại {} thay đổi", num(c.changes())), format!("I have reviewed the {} changes", num(c.changes()))))));
                     ui.add_space(6.0);
                     let can = fresh && c.changes() > 0 && self.review.confirmed && self.exec.is_none() && self.scanning.is_none();
-                    let label = trs(format!("Đổi tên {} mục", num(c.changes())), format!("Rename {} items", num(c.changes())));
-                    if ui.add_enabled(can, theme::primary_icon(ic::PLAY, &label).min_size(egui::vec2(ui.available_width(), 40.0))).clicked() {
+                    let label = if c.moving > 0 {
+                        trs(format!("Đổi tên và chuyển {} mục", num(c.changes())), format!("Rename and move {} items", num(c.changes())))
+                    } else {
+                        trs(format!("Đổi tên {} mục", num(c.changes())), format!("Rename {} items", num(c.changes())))
+                    };
+                    if theme::wide(ui, can, theme::primary_icon(ic::PLAY, &label)).clicked() {
                         self.start_rename();
                     }
                     if !fresh {
@@ -90,15 +109,16 @@ impl App {
                 self.empty_state(ui);
                 return;
             }
-            ui.horizontal(|ui| {
-                let gap = ui.spacing().item_spacing.x;
-                let w = ((ui.available_width() - 4.0 * gap) / 5.0 - 32.0).max(80.0);
-                theme::stat(ui, &num(c.changes()), tr("sẽ đổi tên", "to rename"), Tone::Ok, w);
-                theme::stat(ui, &num(c.warning), tr("cảnh báo", "warnings"), Tone::Warn, w);
-                theme::stat(ui, &num(c.error), tr("lỗi — giữ nguyên", "errors — kept"), Tone::Err, w);
-                theme::stat(ui, &num(c.via_temp), tr("qua tên tạm", "via temp name"), Tone::Temp, w);
-                theme::stat(ui, &num(c.unchanged + c.skipped + c.excluded + c.pending), tr("không đổi", "unchanged"), Tone::Neutral, w);
-            });
+            theme::stats(
+                ui,
+                &[
+                    (num(c.changes()), if c.moving > 0 { tr("sẽ đổi / chuyển", "to rename / move") } else { tr("sẽ đổi tên", "to rename") }, Tone::Ok),
+                    (num(c.warning), tr("cảnh báo", "warnings"), Tone::Warn),
+                    (num(c.error), tr("lỗi — giữ nguyên", "errors — kept"), Tone::Err),
+                    (num(c.via_temp), tr("qua tên tạm", "via temp name"), Tone::Temp),
+                    (num(c.unchanged + c.skipped + c.excluded + c.pending), tr("không đổi", "unchanged"), Tone::Neutral),
+                ],
+            );
             ui.add_space(10.0);
             if self.filter == Filter::All && c.changes() > 0 {
                 self.filter = Filter::Changes;
@@ -115,7 +135,7 @@ impl App {
         let mut out = Vec::new();
         for (i, f) in self.ws.files.iter().enumerate() {
             let Some(r) = self.preview_row(i) else { continue };
-            let new_path = f.parent().join(&r.new_name);
+            let new_path = r.dest_dir.as_deref().unwrap_or(f.parent()).join(&r.new_name);
             let (status, _) = crate::app::status_badge(r.status);
             let label = match r.status {
                 Status::Ok => "Hợp lệ",
