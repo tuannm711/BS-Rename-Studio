@@ -11,24 +11,21 @@ impl App {
     pub fn ui_quick(&mut self, ctx: &egui::Context) {
         let p = pal();
         egui::SidePanel::right("quick_panel").exact_width(360.0).resizable(false).frame(side_frame()).show(ctx, |ui| {
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            theme::side_scroll(ui, |ui| {
                 theme::h2(ui, tr("Bạn muốn đổi gì?", "What do you want to change?"));
                 ui.add_space(6.0);
-                ui.horizontal_wrapped(|ui| {
-                    for (t, l) in [
-                        (QuickTab::Replace, tr("Tìm & thay", "Find & replace")),
-                        (QuickTab::Affix, tr("Thêm chữ", "Add text")),
-                        (QuickTab::Number, tr("Đánh số", "Numbering")),
-                        (QuickTab::Case, tr("Hoa / thường", "Case")),
-                        (QuickTab::Clean, tr("Làm sạch", "Clean up")),
-                        (QuickTab::Ext, tr("Đuôi file", "Extension")),
-                        (QuickTab::Move, tr("Vào thư mục", "Into folders")),
-                    ] {
-                        if theme::chip(ui, l, self.quick.tab == t).clicked() {
-                            self.quick.tab = t;
-                        }
-                    }
-                });
+                let tabs = [
+                    (QuickTab::Replace, tr("Tìm & thay", "Find & replace")),
+                    (QuickTab::Affix, tr("Thêm chữ", "Add text")),
+                    (QuickTab::Number, tr("Đánh số", "Numbering")),
+                    (QuickTab::Case, tr("Hoa / thường", "Case")),
+                    (QuickTab::Clean, tr("Làm sạch", "Clean up")),
+                    (QuickTab::Ext, tr("Đuôi file", "Extension")),
+                    (QuickTab::Move, tr("Vào thư mục", "Into folders")),
+                ];
+                if let Some(t) = theme::choices(ui, theme::CHOICE_MAX, &tabs, |t| t == self.quick.tab) {
+                    self.quick.tab = t;
+                }
                 ui.add_space(10.0);
                 theme::card().show(ui, |ui| {
                     ui.set_width(ui.available_width());

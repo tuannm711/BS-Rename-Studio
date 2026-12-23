@@ -70,7 +70,7 @@ impl App {
                 });
             }
             let mut pick = None;
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            theme::main_scroll(ui, |ui| {
                 for (i, r) in self.hist.runs.iter().enumerate() {
                     let sel = self.hist.selected == Some(i);
                     let st = r.status();
@@ -87,9 +87,7 @@ impl App {
                                     RunKind::Undo => 5,
                                     RunKind::Resume => 3,
                                 });
-                                theme::soft_card(tb).inner_margin(Margin::same(6)).show(ui, |ui| {
-                                    ui.label(theme::icon(if r.header.kind == RunKind::Undo { ic::UNDO } else { ic::PLAY }, 12.0, tf));
-                                });
+                                theme::icon_tile(ui, tb, tf, if r.header.kind == RunKind::Undo { ic::UNDO } else { ic::PLAY }, 28.0);
                                 ui.vertical(|ui| {
                                     ui.spacing_mut().item_spacing.y = 1.0;
                                     ui.add(egui::Label::new(theme::semi(&r.header.label).size(13.5)).truncate());
@@ -136,10 +134,11 @@ impl App {
             }
             ui.add_space(8.0);
             let (moved, original, other) = v.counts;
-            ui.horizontal_wrapped(|ui| {
-                theme::stat(ui, &num(moved), tr("ở tên mới", "at new name"), Tone::Ok, 120.0);
-                theme::stat(ui, &num(original), tr("ở tên cũ", "at old name"), Tone::Neutral, 120.0);
-                theme::stat(ui, &num(other), tr("tên tạm / chưa rõ", "temp / unknown"), if other > 0 { Tone::Err } else { Tone::Neutral }, 120.0);
+            ui.horizontal(|ui| {
+                let w = ((ui.available_width() - 2.0 * ui.spacing().item_spacing.x) / 3.0 - 24.0).min(120.0);
+                theme::stat(ui, &num(moved), tr("ở tên mới", "at new name"), Tone::Ok, w);
+                theme::stat(ui, &num(original), tr("ở tên cũ", "at old name"), Tone::Neutral, w);
+                theme::stat(ui, &num(other), tr("tên tạm / chưa rõ", "temp / unknown"), if other > 0 { Tone::Err } else { Tone::Neutral }, w);
             });
             ui.add_space(8.0);
             if st == RunStatus::InProgress {
@@ -201,7 +200,7 @@ impl App {
                     ui.add_space(6.0);
                 }
             }
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 let (moved, other) = { let c = run.counts(); (c.0, c.2) };
                 let idle = !run.needs_reconcile() && st != RunStatus::InProgress && !self.hist.preparing && self.exec.is_none();
                 let can_undo = idle && run.header.kind != RunKind::Resume && run.undone_by.is_none() && moved + other > 0;
@@ -246,9 +245,9 @@ impl App {
                 TableBuilder::new(ui)
                     .id_salt("hist_items")
                     .cell_layout(Layout::left_to_right(Align::Center))
-                    .column(Column::remainder().at_least(140.0).clip(true))
+                    .column(Column::remainder().at_least(100.0).clip(true))
                     .column(Column::exact(20.0))
-                    .column(Column::remainder().at_least(140.0).clip(true))
+                    .column(Column::remainder().at_least(100.0).clip(true))
                     .column(Column::exact(130.0))
                     .header(30.0, |mut h| {
                         h.col(|ui| theme::caption(ui, tr("Tên trước", "Before")));

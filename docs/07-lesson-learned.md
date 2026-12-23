@@ -239,3 +239,48 @@ New entries are in English (project rule 2).
 - **Cause:** `tr(vi, en)` lived in the app, so the engine returned single-language strings.
 - **Fix:** the language switch moved into the engine (`lang.rs`). `tests/english.rs` fails when a message contains Vietnamese letters in English mode.
 - **Lesson:** a rule like "all text goes through `tr`" holds only where a test checks it.
+
+### L-43 · Dark lines between the panels
+- **Problem:** a black line ran along the sidebar and under the top bar in the light theme.
+- **Cause:** in egui 0.31 the stroke of a `Frame` is added to its size. A panel of exactly 250 px with a 1 px stroke took 252 px, but was clipped at 250, so the background of the window showed through.
+- **Fix:** panels have no stroke; they draw their own separator line. `clear_color` is the canvas colour, so a gap can never be black again.
+- **Lesson:** when a line has a colour that is in no palette, read the pixel. It told at once that nothing was painted there.
+
+### L-44 · Controls of five different heights
+- **Problem:** text fields were 20–24 px high next to drop-downs of 30 and buttons of 34 and 36. Badges were 18 or 33 px, depending on the row they were in.
+- **Cause:** every call site used egui's defaults or its own number. egui's `TextEdit` ignores `interact_size`, and a `Frame` inside a horizontal layout grows to `interact_size`.
+- **Fix:** `theme::input`, `input_area`, `number`, `choices`, `tokens`, `badge` and `CONTROL_H`; no screen creates a `TextEdit` or `DragValue` of its own any more. Test `controls_have_one_height`.
+- **Lesson:** sizes belong in the theme. `TextEdit` reports only the part inside its margin, so measure it with `theme::input_rect`.
+
+### L-45 · Symbols that Segoe UI does not have
+- **Problem:** "＋" and "␠" were shown as empty boxes.
+- **Fix:** icons from the icon font (`theme::icon_label`) or plain words.
+- **Lesson:** do not type symbols into the text of a button. Look at the screenshots for empty boxes.
+
+### L-46 · A title bar of our own stops working behind a dialog
+- **Problem:** egui blocks everything below a `Modal`. Window buttons in a normal panel would be dead while a dialog is open.
+- **Fix:** the buttons and the moving area are in a layer above the dialogs (`Order::Tooltip`). Test `the_three_buttons_work_even_behind_a_dialog`.
+- **Lesson:** whatever replaces a part of Windows has to work in every state of the app, not only in the normal one.
+
+### L-47 · The status column disappeared in a small window
+- **Problem:** at the smallest window size the file table ran under the side panel: the status column, one of the statistics and the end of long texts could not be seen.
+- **Cause:** the smallest widths of the columns added up to more than the room there is (about 410 px), and egui keeps the widths of resizable columns when the window gets smaller. A table that is too wide also widens everything below it.
+- **Fix:** narrow tables leave out the folder column, and the widths are reset when the available width changes (`theme::width_changed`). Test `the_file_table_fits_also_after_the_window_got_smaller`.
+- **Lesson:** take screenshots at the smallest size as well, and also after making a large window smaller; starting small does not show this.
+
+### L-48 · A test that waited 30 ms for a worker thread
+- **Problem:** `a_damaged_file_is_tried_once_until_it_changes` failed once, while a release build kept all processor cores busy.
+- **Cause:** it gave the worker thread a fixed 30 ms and then expected the result.
+- **Fix:** it now waits until the file was tried, and only then goes on for a while to see that it is not tried again.
+- **Lesson:** wait for the event, not for a time. A fixed pause is only right for proving that something does *not* happen.
+
+### L-49 · A card upside down in the sidebar
+- **Problem:** in the note at the bottom of the sidebar the title stood below its text, and a second card above it grew over the whole free height.
+- **Cause:** `Layout::bottom_up` is inherited by everything inside, so the contents are also placed from the bottom up, and a nested `vertical` takes all the height.
+- **Fix:** a `TopBottomPanel::bottom` inside the sidebar; its contents use the normal direction.
+- **Lesson:** use `bottom_up` for single widgets only.
+
+### L-50 · A scripted run closed the app in the middle of its last step
+- **Problem:** the trial of the update ended with the old version: the plan had taken its last picture during the download and then closed the app.
+- **Fix:** `update` as the last step takes no picture before it is done.
+- **Lesson:** try an update with a slow server as well. With a fast one everything was over before the picture was due, and the test passed by luck.

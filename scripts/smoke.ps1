@@ -121,6 +121,53 @@ Play 'workspace' (Join-Path $Shots 'rename\demo.srsw') $null 'review,run,close'
 Assert (@(Get-ChildItem $photos -Recurse -Filter 'Hue_*').Count -eq 10) 'the workspace opened with its rules and renamed 10 photos'
 $journal = Join-Path $env:APPDATA 'SmartRename\journal'
 Assert (@(Get-ChildItem $journal -Filter *.jsonl).Count -eq 1) 'run journalled in %APPDATA%'
+
+Write-Host '--- one-click update from a stand-in for GitHub'
+$new = '99.0.0'
+$site = Join-Path $work 'site'
+$files = (New-Item -ItemType Directory "$site\download\v$new" -Force).FullName
+Copy-Item $Setup "$files\SmartRenameStudio-$new-setup.exe"
+# The same program with a tail, to tell it from the one it replaces
+[IO.File]::WriteAllBytes("$files\SmartRenameStudio-$new-portable.exe", [IO.File]::ReadAllBytes($portable) + [byte[]](1..64))
+Get-ChildItem $files -Filter *.exe | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $($_.Name)" } | Set-Content "$files\SHA256SUMS.txt"
+@{ tag_name = "v$new"; assets = @(Get-ChildItem $files | ForEach-Object { @{ name = $_.Name } }) } | ConvertTo-Json | Set-Content "$site\latest"
+$port = 18000 + $PID % 1000
+$server = Start-Process python -ArgumentList '-m', 'http.server', $port, '--bind', '127.0.0.1', '--directory', "`"$site`"" -PassThru -WindowStyle Hidden
+function Update($name, $program) {
+    $env:SRS_SHOT_DIR = Join-Path $Shots $name
+    $env:SRS_SHOTS = 'settings,update'
+    $env:SRS_UPDATE_URL = "http://127.0.0.1:$port"
+    $first = Start-Process $program -PassThru
+    if (-not $first.WaitForExit(60000)) { Show-Desktop $name; throw "FAILED: '$name' did not close" }
+    for ($i = 0; $i -lt 200; $i++) {
+        $next = Get-Process SmartRenameStudio -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $first.Id -and $_.MainWindowHandle -ne 0 }
+        if ($next) { break }
+        Start-Sleep -Milliseconds 300
+    }
+    if (-not $next) { Show-Desktop $name }
+    Assert $next "'$name' opened the app again"
+    # It cleans up after the update.
+    for ($i = 0; $i -lt 60 -and ((Test-Path "$program.srs-old") -or (Test-Path "$env:SRS_DATA_DIR\update")); $i++) { Start-Sleep -Milliseconds 300 }
+    Stop-Process $next -Force
+    $next.WaitForExit()
+    $env:SRS_SHOTS = $env:SRS_SHOT_DIR = $env:SRS_UPDATE_URL = $null
+}
+try {
+    for ($i = 0; $i -lt 50; $i++) { try { Invoke-WebRequest "http://127.0.0.1:$port/latest" | Out-Null; break } catch { Start-Sleep -Milliseconds 200 } }
+    $env:SRS_DATA_DIR = Join-Path $work 'data update'
+    Update 'update-portable' $exe
+    Assert ((Get-FileHash $exe).Hash -eq (Get-FileHash "$files\SmartRenameStudio-$new-portable.exe").Hash) 'the portable exe is the new one'
+    Assert (@(Get-ChildItem (Split-Path $exe) -Filter '*.srs-*').Count -eq 0) 'the old exe is gone'
+    # Broken on purpose: the update has to put it back
+    Set-Content "$app\srs.exe" 'old'
+    Update 'update-installed' "$app\SmartRenameStudio.exe"
+    Assert ((& "$app\srs.exe" --version) -eq "srs $version") 'the installer replaced the installed files'
+    Assert (-not (Test-Path (Join-Path $env:SRS_DATA_DIR 'update'))) 'the downloaded installer is gone'
+    foreach ($m in $menus) { Assert ([Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($m)) "the update kept the menu: $m" }
+} finally {
+    Stop-Process $server -Force
+    $env:SRS_DATA_DIR = $null
+}
 if ($OpenGL) { Get-ChildItem "$OpenGL\*.dll" | ForEach-Object { Remove-Item (Join-Path $app $_.Name) } }
 Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
 for ($i = 0; $i -lt 50 -and (Test-Path $app); $i++) { Start-Sleep -Milliseconds 200 }

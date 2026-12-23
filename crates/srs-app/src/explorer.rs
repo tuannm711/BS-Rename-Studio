@@ -36,6 +36,9 @@ mod reg {
     pub fn state() -> State {
         State::Off
     }
+    pub fn read(_key: &str, _name: &str) -> Option<String> {
+        None
+    }
     pub fn register(_english: bool) -> Result<(), String> {
         Err("Windows only".into())
     }
@@ -44,7 +47,7 @@ mod reg {
     }
 }
 
-pub use reg::{register, state, unregister};
+pub use reg::{read, register, state, unregister};
 
 #[cfg(windows)]
 mod reg {
@@ -82,9 +85,14 @@ mod reg {
     }
 
     fn get(key: &str) -> Option<String> {
+        read(key, "")
+    }
+
+    /// A text value of the current user's registry.
+    pub fn read(key: &str, name: &str) -> Option<String> {
         let mut buf = vec![0u16; 4096];
         let mut len = buf.len() as u32 * 2;
-        let r = unsafe { RegGetValueW(HKEY_CURRENT_USER, wide(key).as_ptr(), std::ptr::null(), RRF_RT_REG_SZ, std::ptr::null_mut(), buf.as_mut_ptr() as _, &mut len) };
+        let r = unsafe { RegGetValueW(HKEY_CURRENT_USER, wide(key).as_ptr(), wide(name).as_ptr(), RRF_RT_REG_SZ, std::ptr::null_mut(), buf.as_mut_ptr() as _, &mut len) };
         (r == ERROR_SUCCESS).then(|| String::from_utf16_lossy(&buf[..buf.iter().position(|c| *c == 0).unwrap_or(0)]))
     }
 

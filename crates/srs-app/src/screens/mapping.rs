@@ -26,7 +26,7 @@ pub fn row_status_label(s: RowStatus) -> (Tone, &'static str) {
 impl App {
     pub fn ui_mapping(&mut self, ctx: &egui::Context) {
         egui::SidePanel::right("map_panel").exact_width(390.0).resizable(false).frame(side_frame()).show(ctx, |ui| {
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            theme::side_scroll(ui, |ui| {
                 let labels = [tr("Nguồn", "Source"), tr("Ghép cột", "Columns"), tr("Kết quả", "Result")];
                 if let Some(s) = theme::steps(ui, &labels, self.map.step) {
                     if s == 0 || self.map.table.is_some() {
@@ -59,7 +59,7 @@ impl App {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
                         let (bg, fg) = theme::tile(3);
-                        theme::soft_card(bg).show(ui, |ui| ui.label(theme::icon(ic::GRID, 26.0, fg)));
+                        theme::icon_tile(ui, bg, fg, ic::GRID, 50.0);
                         ui.vertical(|ui| {
                             theme::h2(ui, tr("Chọn file Excel hoặc CSV", "Choose an Excel or CSV file"));
                             ui.label(theme::muted(tr("Hỗ trợ .xlsx, .xlsm, .xls, .ods và .csv (UTF-8, UTF-16, Windows-1258). Có thể kéo thả file vào cửa sổ.", "Supports .xlsx, .xlsm, .xls, .ods and .csv. You can drop the file on the window.")));
@@ -117,7 +117,7 @@ impl App {
                 }
             });
             ui.label(theme::semi(tr("Dòng tiêu đề", "Header row")).size(12.5).color(p.text2));
-            if ui.add(egui::DragValue::new(&mut self.map.header_row).range(1..=1000)).changed() {
+            if theme::number(ui, egui::DragValue::new(&mut self.map.header_row).range(1..=1000)).changed() {
                 reload = true;
             }
         } else {
@@ -137,14 +137,11 @@ impl App {
                 }
             });
             ui.label(theme::semi(tr("Dấu phân cách", "Delimiter")).size(12.5).color(p.text2));
-            ui.horizontal_wrapped(|ui| {
-                for (d, l) in [(None, tr("Tự nhận", "Auto")), (Some(b','), ","), (Some(b';'), ";"), (Some(b'\t'), "Tab"), (Some(b'|'), "|")] {
-                    if theme::chip(ui, l, self.map.csv.delimiter == d).clicked() {
-                        self.map.csv.delimiter = d;
-                        reload = true;
-                    }
-                }
-            });
+            let delimiters = [(None, tr("Tự nhận", "Auto")), (Some(b','), ","), (Some(b';'), ";"), (Some(b'\t'), "Tab"), (Some(b'|'), "|")];
+            if let Some(d) = theme::choices(ui, theme::CHOICE_MAX, &delimiters, |d| d == self.map.csv.delimiter) {
+                self.map.csv.delimiter = d;
+                reload = true;
+            }
             if ui.add(theme::Check::new(&mut self.map.csv.has_header, tr("Dòng đầu là tiêu đề", "First row is a header"))).changed() {
                 reload = true;
             }
@@ -173,29 +170,26 @@ impl App {
             }
         });
         ui.label(theme::semi(tr("Ghép theo", "Match by")).size(12.5).color(p.text2));
-        ui.horizontal_wrapped(|ui| {
-            for (m, l) in [(MatchBy::RelativePath, tr("Đường dẫn tương đối", "Relative path")), (MatchBy::FileName, tr("Tên file", "File name")), (MatchBy::BaseName, tr("Tên không đuôi", "Base name"))] {
-                if theme::chip(ui, l, self.map.cfg.match_by == m).clicked() {
-                    self.map.cfg.match_by = m;
-                }
-            }
-        });
+        let by = [(MatchBy::RelativePath, tr("Đường dẫn tương đối", "Relative path")), (MatchBy::FileName, tr("Tên file", "File name")), (MatchBy::BaseName, tr("Tên không đuôi", "Base name"))];
+        if let Some(m) = theme::choices(ui, theme::CHOICE_MAX, &by, |m| m == self.map.cfg.match_by) {
+            self.map.cfg.match_by = m;
+        }
         ui.add(theme::Check::new(&mut self.map.cfg.case_sensitive, tr("Phân biệt hoa / thường khi ghép", "Case-sensitive matching")));
         ui.add_space(8.0);
         ui.label(theme::semi(tr("Tên mới lấy từ", "New name from")).size(12.5).color(p.text2));
         let is_tpl = matches!(self.map.cfg.target, TargetBy::Template(_));
-        ui.horizontal(|ui| {
-            if theme::chip(ui, tr("Một cột", "A column"), !is_tpl).clicked() && is_tpl {
-                self.map.cfg.target = TargetBy::Column(if t.headers.len() > 1 { 1 } else { 0 });
-            }
-            if theme::chip(ui, tr("Công thức", "A formula"), is_tpl).clicked() && !is_tpl {
+        let from = [(false, tr("Một cột", "A column")), (true, tr("Công thức", "A formula"))];
+        match theme::choices(ui, theme::CHOICE_MAX, &from, |x| x == is_tpl) {
+            Some(false) if is_tpl => self.map.cfg.target = TargetBy::Column(if t.headers.len() > 1 { 1 } else { 0 }),
+            Some(true) if !is_tpl => {
                 if self.map.template_text.is_empty() {
                     let h: Vec<String> = t.headers.iter().take(2).map(|h| format!("{{Table.{h}}}")).collect();
                     self.map.template_text = h.join("_");
                 }
                 self.map.cfg.target = TargetBy::Template(self.map.template_text.clone());
             }
-        });
+            _ => {}
+        }
         match &mut self.map.cfg.target {
             TargetBy::Column(c) => {
                 let cur = col(*c);
@@ -206,20 +200,14 @@ impl App {
                 });
             }
             TargetBy::Template(s) => {
-                ui.add(egui::TextEdit::multiline(s).font(egui::TextStyle::Monospace).desired_rows(2).desired_width(f32::INFINITY));
+                ui.add(theme::input_area(s, 2).font(egui::TextStyle::Monospace));
                 super::rule_edit::template_status(ui, s);
-                ui.horizontal_wrapped(|ui| {
-                    for h in &t.headers {
-                        if ui.add(egui::Button::new(RichText::new(h).size(12.0)).fill(p.subtle)).clicked() {
-                            s.push_str(&format!("{{Table.{h}}}"));
-                        }
-                    }
-                    for k in ["{File.BaseName}", "{Counter:000}", "_"] {
-                        if ui.add(egui::Button::new(RichText::new(k).size(12.0).family(egui::FontFamily::Monospace)).fill(p.subtle)).clicked() {
-                            s.push_str(k);
-                        }
-                    }
-                });
+                let texts: Vec<String> = t.headers.iter().map(|h| format!("{{Table.{h}}}")).chain(["{File.BaseName}", "{Counter:000}", "_"].map(String::from)).collect();
+                let labels = t.headers.iter().map(String::as_str).chain([tr("Tên gốc", "Base name"), tr("Số đếm", "Counter"), "_"]);
+                let items: Vec<(&str, &str)> = labels.zip(texts.iter().map(String::as_str)).collect();
+                if let Some(i) = theme::tokens(ui, &items) {
+                    s.push_str(&texts[i]);
+                }
                 self.map.template_text = s.clone();
             }
         }
@@ -239,10 +227,7 @@ impl App {
         };
         let ok = out.count(RowStatus::Ok);
         let total = out.rows.len();
-        ui.horizontal_wrapped(|ui| {
-            theme::stat(ui, &num(ok), tr("dòng khớp", "matched"), Tone::Ok, 92.0);
-            theme::stat(ui, &num(total - ok), tr("cần xem lại", "to check"), if total > ok { Tone::Warn } else { Tone::Neutral }, 92.0);
-        });
+        theme::stats(ui, &[(num(ok), tr("dòng khớp", "matched"), Tone::Ok), (num(total - ok), tr("cần xem lại", "to check"), if total > ok { Tone::Warn } else { Tone::Neutral })]);
         ui.add_space(6.0);
         let mut chips: Vec<(Option<RowStatus>, String)> = vec![(None, format!("{} · {}", tr("Tất cả", "All"), num(total)))];
         for s in [RowStatus::Ok, RowStatus::NotFound, RowStatus::DuplicateKey, RowStatus::MultipleFiles, RowStatus::DuplicateTarget, RowStatus::EmptyTarget, RowStatus::EmptyKey, RowStatus::Formula, RowStatus::InvalidName, RowStatus::TemplateError] {
@@ -251,13 +236,10 @@ impl App {
                 chips.push((Some(s), format!("{} · {}", row_status_label(s).1, num(n))));
             }
         }
-        ui.horizontal_wrapped(|ui| {
-            for (s, l) in chips {
-                if theme::chip(ui, &l, self.map.row_filter == s).clicked() {
-                    self.map.row_filter = s;
-                }
-            }
-        });
+        let chips: Vec<(Option<RowStatus>, &str)> = chips.iter().map(|(s, l)| (*s, l.as_str())).collect();
+        if let Some(s) = theme::choices(ui, theme::CHOICE_MAX, &chips, |s| s == self.map.row_filter) {
+            self.map.row_filter = s;
+        }
         ui.add_space(8.0);
         ui.label(theme::muted(tr("Chỉ những dòng “Khớp” và không bị lỗi khi kiểm tra ổ đĩa mới được đổi tên.", "Only matched rows that also pass the disk check are renamed.")));
         ui.add_space(6.0);
@@ -335,18 +317,21 @@ impl App {
         let rows: Vec<usize> = (0..out.rows.len()).filter(|&i| self.map.row_filter.map(|s| out.rows[i].status == s).unwrap_or(true)).collect();
         theme::card().inner_margin(Margin::same(6)).show(ui, |ui| {
             ui.set_min_size(ui.available_size());
-            TableBuilder::new(ui)
-                .id_salt("maprows")
-                .cell_layout(Layout::left_to_right(Align::Center))
-                .column(Column::exact(54.0))
-                .column(Column::initial(170.0).clip(true).resizable(true))
-                .column(Column::remainder().at_least(140.0).clip(true))
-                .column(Column::remainder().at_least(140.0).clip(true))
-                .column(Column::exact(140.0))
-                .header(30.0, |mut h| {
+            // In a small window the matched file is shown when pointing at the key.
+            let narrow = ui.available_width() < 640.0;
+            let resized = theme::width_changed(ui);
+            let mut tb = TableBuilder::new(ui).id_salt("maprows").cell_layout(Layout::left_to_right(Align::Center)).column(Column::exact(if narrow { 40.0 } else { 54.0 }));
+            tb = if narrow { tb.column(Column::remainder().at_least(80.0).clip(true)) } else { tb.column(Column::initial(170.0).clip(true).resizable(true)).column(Column::remainder().at_least(140.0).clip(true)) };
+            tb = tb.column(Column::remainder().at_least(80.0).clip(true)).column(Column::exact(130.0));
+            if resized {
+                tb.reset();
+            }
+            tb.header(30.0, |mut h| {
                     h.col(|ui| theme::caption(ui, tr("Dòng", "Row")));
                     h.col(|ui| theme::caption(ui, tr("Khoá", "Key")));
-                    h.col(|ui| theme::caption(ui, tr("File khớp", "Matched file")));
+                    if !narrow {
+                        h.col(|ui| theme::caption(ui, tr("File khớp", "Matched file")));
+                    }
                     h.col(|ui| theme::caption(ui, tr("Tên mới", "New name")));
                     h.col(|ui| theme::caption(ui, tr("Trạng thái", "Status")));
                 })
@@ -357,11 +342,16 @@ impl App {
                             ui.label(RichText::new(r.row.to_string()).color(p.text3));
                         });
                         row.col(|ui| {
-                            ui.add(egui::Label::new(RichText::new(&r.key).family(egui::FontFamily::Monospace).size(12.5)).truncate());
+                            let key = ui.add(egui::Label::new(RichText::new(&r.key).family(egui::FontFamily::Monospace).size(12.5)).truncate());
+                            if let Some(file) = r.file_rel.as_ref().filter(|_| narrow) {
+                                key.on_hover_text(file);
+                            }
                         });
-                        row.col(|ui| {
-                            ui.add(egui::Label::new(RichText::new(r.file_rel.clone().unwrap_or_else(|| "—".into())).color(p.text2)).truncate());
-                        });
+                        if !narrow {
+                            row.col(|ui| {
+                                ui.add(egui::Label::new(RichText::new(r.file_rel.clone().unwrap_or_else(|| "—".into())).color(p.text2)).truncate());
+                            });
+                        }
                         row.col(|ui| {
                             ui.add(egui::Label::new(theme::semi(r.proposed.clone().unwrap_or_default()).color(p.accent_dark)).truncate());
                         });

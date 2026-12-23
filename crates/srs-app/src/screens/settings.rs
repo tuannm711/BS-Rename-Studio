@@ -22,6 +22,10 @@ fn row(ui: &mut egui::Ui, title: &str, sub: &str, add: impl FnOnce(&mut egui::Ui
     let text = |ui: &mut egui::Ui, width: f32| {
         ui.vertical(|ui| {
             ui.set_width(width);
+            if sub.is_empty() {
+                // a single line stands level with the control
+                ui.add_space(6.0);
+            }
             ui.add(egui::Label::new(theme::semi(title).size(13.5).color(p.text)).wrap());
             if !sub.is_empty() {
                 ui.add(egui::Label::new(RichText::new(sub).size(12.0).color(p.text3)).wrap());
@@ -30,6 +34,12 @@ fn row(ui: &mut egui::Ui, title: &str, sub: &str, add: impl FnOnce(&mut egui::Ui
         .response
         .rect
     };
+    if ui.min_rect().height() > 0.0 {
+        // a line between two rows, none after the last one
+        ui.add_space(4.0);
+        ui.separator();
+        ui.add_space(2.0);
+    }
     let id = ui.id().with(("setting-control-width", title));
     let known: Option<f32> = ui.data(|d| d.get_temp(id));
     let full = ui.available_width();
@@ -54,9 +64,6 @@ fn row(ui: &mut egui::Ui, title: &str, sub: &str, add: impl FnOnce(&mut egui::Ui
         ui.data_mut(|d| d.insert_temp(id, width));
         ui.ctx().request_discard("setting control width changed");
     }
-    ui.add_space(4.0);
-    ui.separator();
-    ui.add_space(2.0);
     rects
 }
 
@@ -65,11 +72,11 @@ fn section(ui: &mut egui::Ui, tile: usize, glyph: char, title: &str, body: impl 
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
             let (bg, fg) = theme::tile(tile);
-            theme::soft_card(bg).inner_margin(egui::Margin::same(7)).show(ui, |ui| ui.label(theme::icon(glyph, 14.0, fg)));
+            theme::icon_tile(ui, bg, fg, glyph, 28.0);
             theme::h2(ui, title);
         });
         ui.add_space(8.0);
-        body(ui);
+        ui.vertical(body);
     });
     ui.add_space(12.0);
 }
@@ -78,26 +85,23 @@ impl App {
     pub fn ui_settings(&mut self, ctx: &egui::Context) {
         let p = pal();
         egui::CentralPanel::default().frame(central_frame()).show(ctx, |ui| {
-            self.screen_header(ui, tr("Cài đặt", "Settings"), tr("Thay đổi được lưu ngay. Không có dữ liệu nào được gửi ra ngoài máy.", "Changes are saved immediately. Nothing leaves this computer."));
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            self.screen_header(ui, tr("Cài đặt", "Settings"), tr("Thay đổi được lưu ngay. File và tên file của bạn không bao giờ rời khỏi máy.", "Changes are saved immediately. Your files and their names never leave this computer."));
+            theme::main_scroll(ui, |ui| {
                 let mut menu = None;
+                let (mut check, mut update) = (false, false);
                 ui.columns(2, |cols| {
                     let state = &self.explorer;
+                    let up = &self.update;
                     let s = &mut self.s;
                     section(&mut cols[0], 1, ic::VIEW, tr("Giao diện", "Appearance"), |ui| {
                         row(ui, tr("Ngôn ngữ", "Language"), "", |ui| {
-                            if theme::chip(ui, "English", s.language == Language::En).clicked() {
-                                s.language = Language::En;
-                            }
-                            if theme::chip(ui, "Tiếng Việt", s.language == Language::Vi).clicked() {
-                                s.language = Language::Vi;
+                            if let Some(l) = theme::choice_row(ui, false, &[(Language::En, "English"), (Language::Vi, "Tiếng Việt")], |l| l == s.language) {
+                                s.language = l;
                             }
                         });
                         row(ui, tr("Chủ đề", "Theme"), "", |ui| {
-                            for (t, l) in [(Theme::System, tr("Theo Windows", "System")), (Theme::Dark, tr("Tối", "Dark")), (Theme::Light, tr("Sáng", "Light"))] {
-                                if theme::chip(ui, l, s.theme == t).clicked() {
-                                    s.theme = t;
-                                }
+                            if let Some(t) = theme::choice_row(ui, false, &[(Theme::System, tr("Theo Windows", "System")), (Theme::Dark, tr("Tối", "Dark")), (Theme::Light, tr("Sáng", "Light"))], |t| t == s.theme) {
+                                s.theme = t;
                             }
                         });
                         row(ui, tr("Màu nhấn", "Accent colour"), "", |ui| {
@@ -143,15 +147,13 @@ impl App {
                             theme::toggle(ui, &mut s.include_folders);
                         });
                         row(ui, tr("Số mục tối đa mỗi workspace", "Maximum items per workspace"), tr("Liên kết tượng trưng và junction không bao giờ được đi theo.", "Symbolic links and junctions are never followed."), |ui| {
-                            ui.add(egui::DragValue::new(&mut s.max_files).range(100..=2_000_000).speed(100));
+                            theme::number(ui, egui::DragValue::new(&mut s.max_files).range(100..=2_000_000).speed(100));
                         });
                     });
                     section(&mut cols[1], 2, ic::TAG, tr("Metadata & thời gian", "Metadata & time"), |ui| {
                         row(ui, tr("Ngày giờ có múi giờ", "Dates with a time zone"), tr("Ngày không có múi giờ luôn giữ nguyên như đã ghi và được đánh dấu “không rõ múi giờ”.", "Dates without a zone are always kept as recorded."), |ui| {
-                            for (t, l) in [(TimePolicy::Utc, "UTC"), (TimePolicy::Local, tr("Giờ máy", "Local")), (TimePolicy::AsRecorded, tr("Như đã ghi", "As recorded"))] {
-                                if theme::chip(ui, l, s.time_policy == t).clicked() {
-                                    s.time_policy = t;
-                                }
+                            if let Some(t) = theme::choice_row(ui, false, &[(TimePolicy::Utc, "UTC"), (TimePolicy::Local, tr("Giờ máy", "Local")), (TimePolicy::AsRecorded, tr("Như đã ghi", "As recorded"))], |t| t == s.time_policy) {
+                                s.time_policy = t;
                             }
                         });
                         row(ui, tr("Đọc toạ độ GPS trong ảnh", "Read GPS coordinates"), tr("Tắt mặc định để bảo vệ quyền riêng tư.", "Off by default for privacy."), |ui| {
@@ -163,23 +165,41 @@ impl App {
                     });
                     section(&mut cols[1], 4, ic::SHIELD, tr("Tên file & an toàn", "Names & safety"), |ui| {
                         row(ui, tr("Chuẩn Unicode mặc định", "Default Unicode form"), "", |ui| {
-                            for (u, l) in [(UnicodeForm::Keep, tr("Giữ", "Keep")), (UnicodeForm::Nfd, "NFD"), (UnicodeForm::Nfc, "NFC")] {
-                                if theme::chip(ui, l, s.unicode_form == u).clicked() {
-                                    s.unicode_form = u;
-                                }
+                            if let Some(u) = theme::choice_row(ui, false, &[(UnicodeForm::Keep, tr("Giữ", "Keep")), (UnicodeForm::Nfd, "NFD"), (UnicodeForm::Nfc, "NFC")], |u| u == s.unicode_form) {
+                                s.unicode_form = u;
                             }
                         });
                         row(ui, tr("Ký tự thay cho ký tự không hợp lệ", "Replacement for invalid characters"), "\\ / : * ? \" < > |", |ui| {
-                            ui.add(egui::TextEdit::singleline(&mut s.invalid_replacement).desired_width(48.0));
+                            ui.add(theme::input_sized(&mut s.invalid_replacement, "", 76.0));
                         });
                         row(ui, tr("Cho phép đổi phần mở rộng", "Allow extension changes"), tr("Nếu tắt, mọi thay đổi đuôi file bị chặn ở bước xem trước.", "When off, any extension change is blocked in the preview."), |ui| {
                             theme::toggle(ui, &mut s.allow_ext_change);
                         });
                     });
+                    section(&mut cols[1], 1, ic::DOWNLOAD, tr("Cập nhật", "Updates"), |ui| {
+                        row(ui, tr("Tự kiểm tra khi mở ứng dụng", "Check when the app starts"), tr("Chỉ hỏi GitHub số phiên bản mới nhất. Không bao giờ tự cài.", "Only asks GitHub for the latest version number. Never installs by itself."), |ui| {
+                            theme::toggle(ui, &mut s.check_updates);
+                        });
+                        let status = match (&up.checked, up.available) {
+                            _ if up.checking => tr("Đang kiểm tra…", "Checking…").to_string(),
+                            (_, Some(v)) => trs(format!("Có phiên bản {v}"), format!("Version {v} is available")),
+                            (Some(Ok(())), None) => tr("Đang dùng bản mới nhất", "This is the latest version").to_string(),
+                            (Some(Err(e)), None) => e.clone(),
+                            (None, None) => String::new(),
+                        };
+                        row(ui, &trs(format!("Phiên bản {}", env!("CARGO_PKG_VERSION")), format!("Version {}", env!("CARGO_PKG_VERSION"))), &status, |ui| {
+                            if up.available.is_some() {
+                                update = ui.add(theme::primary(tr("Cập nhật", "Update"))).clicked();
+                            } else {
+                                check = ui.add_enabled(!up.checking, theme::secondary(tr("Kiểm tra ngay", "Check now"))).clicked();
+                            }
+                        });
+                    });
                     section(&mut cols[1], 5, ic::HISTORY, tr("Lịch sử", "History"), |ui| {
                         row(ui, tr("Giữ nhật ký (ngày)", "Keep journals (days)"), tr("Nhật ký của lần chạy bị gián đoạn không bao giờ bị xoá tự động.", "Journals of interrupted runs are never deleted automatically."), |ui| {
-                            ui.add(egui::DragValue::new(&mut s.journal_days).range(1..=3650));
+                            theme::number(ui, egui::DragValue::new(&mut s.journal_days).range(1..=3650));
                         });
+                        ui.add_space(8.0);
                         ui.horizontal(|ui| {
                             if ui.add(theme::icon_text(ic::FOLDER, tr("Mở thư mục dữ liệu", "Open data folder"))).clicked() {
                                 open_folder(&srs_core::app_data_dir());
@@ -187,6 +207,12 @@ impl App {
                         });
                     });
                 });
+                if check {
+                    self.check_for_update();
+                }
+                if update {
+                    self.request_update();
+                }
                 if let Some(on) = menu {
                     if let Err(e) = if on { explorer::register(is_en()) } else { explorer::unregister(false) } {
                         self.toast(format!("{}: {e}", tr("Không sửa được menu Explorer", "Could not change the Explorer menu")), Tone::Err);

@@ -13,7 +13,7 @@ impl App {
         let c = self.preview.counts.clone();
         let fresh = self.preview_fresh();
         egui::SidePanel::right("review_panel").exact_width(380.0).resizable(false).frame(side_frame()).show(ctx, |ui| {
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            theme::side_scroll(ui, |ui| {
                 theme::h2(ui, tr("Xác nhận đổi tên", "Confirm renaming"));
                 ui.add_space(4.0);
                 for (g, vi, en) in [
@@ -75,7 +75,7 @@ impl App {
                     } else {
                         trs(format!("Đổi tên {} mục", num(c.changes())), format!("Rename {} items", num(c.changes())))
                     };
-                    if ui.add_enabled(can, theme::primary_icon(ic::PLAY, &label).min_size(egui::vec2(ui.available_width(), 40.0))).clicked() {
+                    if theme::wide(ui, can, theme::primary_icon(ic::PLAY, &label)).clicked() {
                         self.start_rename();
                     }
                     if !fresh {
@@ -109,15 +109,16 @@ impl App {
                 self.empty_state(ui);
                 return;
             }
-            ui.horizontal(|ui| {
-                let gap = ui.spacing().item_spacing.x;
-                let w = ((ui.available_width() - 4.0 * gap) / 5.0 - 32.0).max(80.0);
-                theme::stat(ui, &num(c.changes()), if c.moving > 0 { tr("sẽ đổi / chuyển", "to rename / move") } else { tr("sẽ đổi tên", "to rename") }, Tone::Ok, w);
-                theme::stat(ui, &num(c.warning), tr("cảnh báo", "warnings"), Tone::Warn, w);
-                theme::stat(ui, &num(c.error), tr("lỗi — giữ nguyên", "errors — kept"), Tone::Err, w);
-                theme::stat(ui, &num(c.via_temp), tr("qua tên tạm", "via temp name"), Tone::Temp, w);
-                theme::stat(ui, &num(c.unchanged + c.skipped + c.excluded + c.pending), tr("không đổi", "unchanged"), Tone::Neutral, w);
-            });
+            theme::stats(
+                ui,
+                &[
+                    (num(c.changes()), if c.moving > 0 { tr("sẽ đổi / chuyển", "to rename / move") } else { tr("sẽ đổi tên", "to rename") }, Tone::Ok),
+                    (num(c.warning), tr("cảnh báo", "warnings"), Tone::Warn),
+                    (num(c.error), tr("lỗi — giữ nguyên", "errors — kept"), Tone::Err),
+                    (num(c.via_temp), tr("qua tên tạm", "via temp name"), Tone::Temp),
+                    (num(c.unchanged + c.skipped + c.excluded + c.pending), tr("không đổi", "unchanged"), Tone::Neutral),
+                ],
+            );
             ui.add_space(10.0);
             if self.filter == Filter::All && c.changes() > 0 {
                 self.filter = Filter::Changes;

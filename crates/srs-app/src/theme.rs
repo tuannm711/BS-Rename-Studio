@@ -8,6 +8,17 @@ use eframe::egui::{
 };
 use std::sync::RwLock;
 
+/// Height of every field, drop-down, number box and button, so that whatever
+/// stands on one line lines up.
+pub const CONTROL_H: f32 = 32.0;
+/// Chips and small helper buttons: a step below the controls.
+const ICON_BUTTON: f32 = 28.0;
+const BADGE_H: f32 = 20.0;
+const NUMBER_W: f32 = 76.0;
+const FIELD_PAD: Margin = Margin::symmetric(12, 4); // as the drop-downs
+/// Corners of fields, drop-downs and buttons. Cards are rounder.
+const RADIUS: u8 = 6;
+
 #[derive(Clone, Copy)]
 #[allow(dead_code)]
 pub struct Pal {
@@ -171,13 +182,17 @@ fn read_font(names: &[&str]) -> Option<Vec<u8>> {
     names.iter().find_map(|n| std::fs::read(dir.join(n)).ok())
 }
 
+const MONO_DROP: f32 = 0.12;
+
 pub fn install_fonts(ctx: &egui::Context) {
     use std::sync::Arc;
     let mut f = egui::FontDefinitions::default();
     let mut add = |key: &str, files: &[&str]| -> bool {
         match read_font(files) {
             Some(b) => {
-                f.font_data.insert(key.to_string(), Arc::new(egui::FontData::from_owned(b)));
+                // The monospace glyphs sit higher in their row than Segoe UI does.
+                let tweak = egui::FontTweak { y_offset_factor: if key == "mono" { MONO_DROP } else { 0.0 }, ..Default::default() };
+                f.font_data.insert(key.to_string(), Arc::new(egui::FontData::from_owned(b).tweak(tweak)));
                 true
             }
             None => false,
@@ -235,7 +250,7 @@ pub fn apply(ctx: &egui::Context, dark: bool, accent: usize) {
         s.text_styles.insert(T::Monospace, FontId::new(13.0, FontFamily::Monospace));
         s.spacing.item_spacing = vec2(8.0, 6.0);
         s.spacing.button_padding = vec2(12.0, 6.0);
-        s.spacing.interact_size = vec2(36.0, 30.0);
+        s.spacing.interact_size = vec2(36.0, CONTROL_H);
         s.spacing.combo_width = 160.0;
         s.spacing.text_edit_width = 220.0;
         s.spacing.scroll.bar_width = 8.0;
@@ -265,7 +280,7 @@ pub fn apply(ctx: &egui::Context, dark: bool, accent: usize) {
         v.slider_trailing_fill = true;
         v.indent_has_left_vline = false;
         v.interact_cursor = Some(egui::CursorIcon::PointingHand);
-        let r = CornerRadius::same(8);
+        let r = CornerRadius::same(RADIUS);
         let w = &mut v.widgets;
         w.noninteractive.bg_fill = p.surface;
         w.noninteractive.weak_bg_fill = p.surface;
@@ -334,7 +349,12 @@ pub mod ic {
     pub const PHOTO: char = '\u{E91B}';
     pub const MUSIC: char = '\u{E8D6}';
     pub const VIDEO: char = '\u{E714}';
+    pub const DOWNLOAD: char = '\u{E896}';
     pub const SHIELD: char = '\u{EA18}';
+    pub const WIN_MIN: char = '\u{E921}';
+    pub const WIN_MAX: char = '\u{E922}';
+    pub const WIN_RESTORE: char = '\u{E923}';
+    pub const WIN_CLOSE: char = '\u{E8BB}';
 }
 
 pub fn icon(c: char, size: f32, color: Color32) -> RichText {
@@ -389,8 +409,8 @@ pub fn primary(text: &str) -> egui::Button<'static> {
     egui::Button::new(RichText::new(text.to_string()).family(sb()).size(14.0).color(Color32::WHITE))
         .fill(p.accent)
         .stroke(Stroke::NONE)
-        .corner_radius(CornerRadius::same(10))
-        .min_size(vec2(0.0, 36.0))
+        .corner_radius(CornerRadius::same(RADIUS))
+        .min_size(vec2(0.0, CONTROL_H))
 }
 
 pub fn primary_icon(c: char, text: &str) -> egui::Button<'static> {
@@ -398,7 +418,7 @@ pub fn primary_icon(c: char, text: &str) -> egui::Button<'static> {
     let mut job = egui::text::LayoutJob::default();
     job.append(&c.to_string(), 0.0, egui::TextFormat { font_id: FontId::new(14.0, icons()), color: Color32::WHITE, valign: egui::Align::Center, ..Default::default() });
     job.append(text, 8.0, egui::TextFormat { font_id: FontId::new(14.0, sb()), color: Color32::WHITE, valign: egui::Align::Center, ..Default::default() });
-    egui::Button::new(job).fill(p.accent).stroke(Stroke::NONE).corner_radius(CornerRadius::same(10)).min_size(vec2(0.0, 36.0))
+    egui::Button::new(job).fill(p.accent).stroke(Stroke::NONE).corner_radius(CornerRadius::same(RADIUS)).min_size(vec2(0.0, CONTROL_H))
 }
 
 pub fn secondary(text: &str) -> egui::Button<'static> {
@@ -406,51 +426,236 @@ pub fn secondary(text: &str) -> egui::Button<'static> {
     egui::Button::new(RichText::new(text.to_string()).family(sb()).size(13.5).color(p.text))
         .fill(p.surface)
         .stroke(Stroke::new(1.0_f32, p.border_strong))
-        .corner_radius(CornerRadius::same(10))
-        .min_size(vec2(0.0, 34.0))
+        .corner_radius(CornerRadius::same(RADIUS))
+        .min_size(vec2(0.0, CONTROL_H))
+}
+
+/// An icon glyph followed by text, for buttons and menus.
+pub fn icon_label(c: char, text: &str, color: Color32) -> egui::text::LayoutJob {
+    let mut job = egui::text::LayoutJob::default();
+    job.append(&c.to_string(), 0.0, egui::TextFormat { font_id: FontId::new(13.0, icons()), color: pal().accent, valign: egui::Align::Center, ..Default::default() });
+    job.append(text, 7.0, egui::TextFormat { font_id: FontId::new(13.5, sb()), color, valign: egui::Align::Center, ..Default::default() });
+    job
 }
 
 /// Secondary button with a leading icon glyph.
 pub fn icon_text(c: char, text: &str) -> egui::Button<'static> {
     let p = pal();
-    let mut job = egui::text::LayoutJob::default();
-    job.append(&c.to_string(), 0.0, egui::TextFormat { font_id: FontId::new(13.0, icons()), color: p.accent, valign: egui::Align::Center, ..Default::default() });
-    job.append(text, 7.0, egui::TextFormat { font_id: FontId::new(13.5, sb()), color: p.text, valign: egui::Align::Center, ..Default::default() });
-    egui::Button::new(job).fill(p.surface).stroke(Stroke::new(1.0_f32, p.border_strong)).corner_radius(CornerRadius::same(10)).min_size(vec2(0.0, 34.0))
+    egui::Button::new(icon_label(c, text, p.text)).fill(p.surface).stroke(Stroke::new(1.0_f32, p.border_strong)).corner_radius(CornerRadius::same(RADIUS)).min_size(vec2(0.0, CONTROL_H))
 }
 
 pub fn danger(text: &str) -> egui::Button<'static> {
     let (bg, fg) = Tone::Err.colors();
-    egui::Button::new(RichText::new(text.to_string()).family(sb()).size(13.5).color(fg)).fill(bg).stroke(Stroke::NONE).corner_radius(CornerRadius::same(10)).min_size(vec2(0.0, 34.0))
+    egui::Button::new(RichText::new(text.to_string()).family(sb()).size(13.5).color(fg)).fill(bg).stroke(Stroke::NONE).corner_radius(CornerRadius::same(RADIUS)).min_size(vec2(0.0, CONTROL_H))
+}
+
+/// A button as wide as its column, with its text in the middle.
+pub fn wide(ui: &mut Ui, enabled: bool, button: egui::Button<'_>) -> Response {
+    ui.vertical_centered_justified(|ui| ui.add_enabled(enabled, button.min_size(vec2(0.0, 36.0)))).inner
 }
 
 /// Small square icon button.
 pub fn icon_button(ui: &mut Ui, c: char, tip: &str) -> Response {
     let p = pal();
-    ui.add(egui::Button::new(icon(c, 12.0, p.text2)).fill(Color32::TRANSPARENT).stroke(Stroke::NONE).corner_radius(CornerRadius::same(8)).min_size(vec2(26.0, 26.0)))
-        .on_hover_text(tip)
+    let b = egui::Button::new(icon(c, 12.0, p.text2)).fill(Color32::TRANSPARENT).stroke(Stroke::NONE).corner_radius(CornerRadius::same(RADIUS)).min_size(vec2(ICON_BUTTON, ICON_BUTTON));
+    // egui makes every button at least `interact_size` high
+    let old = (ui.spacing().interact_size, ui.spacing().button_padding);
+    ui.spacing_mut().interact_size.y = ICON_BUTTON;
+    ui.spacing_mut().button_padding = vec2(0.0, 0.0);
+    let r = ui.add(b);
+    (ui.spacing_mut().interact_size, ui.spacing_mut().button_padding) = old;
+    r.on_hover_text(tip)
 }
 
-pub fn chip(ui: &mut Ui, text: &str, selected: bool) -> Response {
+// ------------------------------------------------------------------ choices
+
+/// Space between two choices, in both directions.
+const CHOICE_GAP: f32 = 8.0;
+/// Widest choice in a side panel; two of them fill it.
+pub const CHOICE_MAX: f32 = 180.0;
+
+fn choice(text: &str, selected: bool) -> egui::Button<'static> {
     let p = pal();
     let (fill, stroke, color) = if selected { (p.accent_soft, p.accent, p.accent_dark) } else { (p.surface, p.border_strong, p.text2) };
-    ui.add(
-        egui::Button::new(RichText::new(text.to_string()).family(sb()).size(12.5).color(color))
-            .fill(fill)
-            .stroke(Stroke::new(1.0_f32, stroke))
-            .corner_radius(CornerRadius::same(99))
-            .min_size(vec2(0.0, 28.0)),
-    )
+    egui::Button::new(RichText::new(text).family(sb()).size(12.5).color(color)).fill(fill).stroke(Stroke::new(1.0_f32, stroke)).corner_radius(CornerRadius::same(RADIUS)).truncate()
 }
 
+fn widest<'a>(ui: &Ui, family: FontFamily, texts: impl Iterator<Item = &'a str>) -> f32 {
+    let font = FontId::new(12.5, family);
+    texts.map(|t| ui.painter().layout_no_wrap(t.to_string(), font.clone(), Color32::BLACK).size().x).fold(0.0, f32::max).ceil()
+}
+
+/// As many columns as fit, but no more than the number of rows needs: four
+/// cells that do not fit in one row become 2 + 2, not 3 + 1.
+fn grid_columns(room: f32, cell: f32, count: usize) -> usize {
+    let fit = (((room + CHOICE_GAP) / (cell + CHOICE_GAP)).floor() as usize).clamp(1, count.max(1));
+    count.max(1).div_ceil(count.max(1).div_ceil(fit))
+}
+
+/// Equal cells that fill the width, as the fields below them do, unless that
+/// makes them wider than `max`.
+fn grid(ui: &mut Ui, count: usize, min: f32, max: f32, mut add: impl FnMut(&mut Ui, usize)) {
+    let room = ui.available_width();
+    let cols = grid_columns(room, min, count);
+    let rows = count.div_ceil(cols);
+    let step = ((room + CHOICE_GAP) / cols as f32).min(max.max(min) + CHOICE_GAP);
+    let size = vec2(step * cols as f32 - CHOICE_GAP, rows as f32 * (CONTROL_H + CHOICE_GAP) - CHOICE_GAP);
+    let (area, _) = ui.allocate_exact_size(size, Sense::hover());
+    for i in 0..count {
+        let (col, row) = ((i % cols) as f32, (i / cols) as f32);
+        // whole pixels keep the edges sharp and the last column at the edge
+        let x = |n: f32| (area.left() + n * step).round();
+        let top = area.top() + row * (CONTROL_H + CHOICE_GAP);
+        let cell = egui::Rect::from_min_max(egui::pos2(x(col), top), egui::pos2(x(col + 1.0) - CHOICE_GAP, top + CONTROL_H));
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(cell).layout(egui::Layout::centered_and_justified(egui::Direction::LeftToRight)));
+        child.spacing_mut().button_padding.x = 4.0;
+        add(&mut child, i);
+    }
+}
+
+/// A group of choices in equal cells. Returns the one that was clicked.
+pub fn choices<T: Copy>(ui: &mut Ui, max: f32, items: &[(T, &str)], selected: impl Fn(T) -> bool) -> Option<T> {
+    let min = widest(ui, sb(), items.iter().map(|x| x.1)) + 16.0;
+    let mut clicked = None;
+    grid(ui, items.len(), min, max, |ui, i| {
+        if ui.add(choice(items[i].1, selected(items[i].0))).clicked() {
+            clicked = Some(items[i].0);
+        }
+    });
+    clicked
+}
+
+/// A few equally wide choices next to other things, in the order of the layout.
+/// With `shrink`, each one gets only the width it needs where they do not fit.
+/// A row that measures its contents must not use that: it would settle on the
+/// smaller size and never offer more.
+pub fn choice_row<T: Copy>(ui: &mut Ui, shrink: bool, items: &[(T, &str)], selected: impl Fn(T) -> bool) -> Option<T> {
+    let same = (widest(ui, sb(), items.iter().map(|x| x.1)) + 24.0).max(72.0);
+    let fits = !shrink || (same + CHOICE_GAP) * items.len() as f32 - CHOICE_GAP <= ui.available_width();
+    let mut clicked = None;
+    ui.spacing_mut().item_spacing.x = CHOICE_GAP;
+    for (value, text) in items {
+        let w = if fits { same } else { widest(ui, sb(), std::iter::once(*text)) + 24.0 };
+        if ui.add_sized(vec2(w, CONTROL_H), choice(text, selected(*value))).clicked() {
+            clicked = Some(*value);
+        }
+    }
+    clicked
+}
+
+/// Buttons that insert a piece of text into a field: label and tooltip.
+/// Returns the index of the one that was clicked.
+pub fn tokens(ui: &mut Ui, items: &[(&str, &str)]) -> Option<usize> {
+    let min = (widest(ui, FontFamily::Proportional, items.iter().map(|x| x.0)) + 16.0).min(CHOICE_MAX);
+    let mut clicked = None;
+    grid(ui, items.len(), min, CHOICE_MAX, |ui, i| {
+        let (text, tip) = items[i];
+        if ui.add(egui::Button::new(RichText::new(text).size(12.5)).fill(pal().subtle).truncate()).on_hover_text(tip).clicked() {
+            clicked = Some(i);
+        }
+    });
+    clicked
+}
+
+// ------------------------------------------------------------------ fields
+
+/// Placeholder text. Its colour is set here because `override_text_color` would
+/// otherwise paint it like a real value.
+pub fn hint(text: &str) -> RichText {
+    RichText::new(text).color(pal().text3)
+}
+
+/// A one-line text field: as high as the controls around it, text in the middle.
+pub fn input<'a>(text: &'a mut String, placeholder: &str) -> egui::TextEdit<'a> {
+    egui::TextEdit::singleline(text)
+        .hint_text(hint(placeholder))
+        .hint_text_font(egui::TextStyle::Body)
+        .margin(FIELD_PAD)
+        .min_size(vec2(0.0, CONTROL_H))
+        .vertical_align(egui::Align::Center)
+        .desired_width(f32::INFINITY)
+}
+
+/// `input` that shows its text and placeholder on `width` points in total.
+pub fn input_sized<'a>(text: &'a mut String, placeholder: &str, width: f32) -> egui::TextEdit<'a> {
+    input(text, placeholder).desired_width(width - FIELD_PAD.sum().x)
+}
+
+/// The whole box of an `input`: egui reports only the part inside its margin.
+pub fn input_rect(r: &Response) -> egui::Rect {
+    r.rect + FIELD_PAD
+}
+
+/// Width `input_sized` needs so that the placeholder is not cut off.
+pub fn input_width(ui: &Ui, placeholder: &str) -> f32 {
+    let g = ui.painter().layout_no_wrap(placeholder.to_string(), egui::TextStyle::Body.resolve(ui.style()), Color32::BLACK);
+    g.size().x.ceil() + FIELD_PAD.sum().x + 2.0
+}
+
+/// A text field of several lines, with the same edges as `input`.
+pub fn input_area(text: &mut String, rows: usize) -> egui::TextEdit<'_> {
+    egui::TextEdit::multiline(text).margin(Margin { top: 7, bottom: 7, ..FIELD_PAD }).desired_rows(rows).desired_width(f32::INFINITY)
+}
+
+/// A number box. All of them have the same size.
+pub fn number(ui: &mut Ui, value: egui::DragValue<'_>) -> Response {
+    ui.add_sized(vec2(NUMBER_W, CONTROL_H), value)
+}
+
+/// Scrolling contents of a side panel. The scroll bar gets a strip of its own
+/// (see `side_frame`) instead of covering the right edge of the cards.
+pub fn side_scroll<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    egui::ScrollArea::vertical()
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            ui.set_max_width(ui.available_width() - SCROLL_STRIP as f32);
+            add(ui)
+        })
+        .inner
+}
+pub const SCROLL_STRIP: i8 = 10;
+
+/// `side_scroll` for the middle of the window, whose frame has an even margin:
+/// the strip is taken from that margin, so the cards still line up with the header.
+pub fn main_scroll<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let mut area = ui.available_rect_before_wrap();
+    area.max.x += SCROLL_STRIP as f32;
+    ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| side_scroll(ui, add)).inner
+}
+
+// ------------------------------------------------------------------ labels
+
+fn badge_galley(ui: &Ui, text: &str, color: Color32) -> std::sync::Arc<egui::Galley> {
+    ui.painter().layout_no_wrap(text.to_string(), FontId::new(11.5, sb()), color)
+}
+
+pub fn badge_width(ui: &Ui, text: &str) -> f32 {
+    badge_galley(ui, text, Color32::BLACK).size().x + 16.0
+}
+
+/// Status pill. It is painted at a fixed height: a `Frame` would grow with the row.
 pub fn badge(ui: &mut Ui, text: &str, tone: Tone) -> Response {
     let (bg, fg) = tone.colors();
-    Frame::new()
-        .fill(bg)
-        .corner_radius(CornerRadius::same(99))
-        .inner_margin(Margin::symmetric(8, 2))
-        .show(ui, |ui| ui.label(RichText::new(text.to_string()).family(sb()).size(11.5).color(fg)))
-        .response
+    let galley = badge_galley(ui, text, fg);
+    let (rect, resp) = ui.allocate_exact_size(vec2(galley.size().x + 16.0, BADGE_H), Sense::hover());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, text));
+    ui.painter().rect_filled(rect, CornerRadius::same(99), bg);
+    ui.painter().galley(rect.center() - galley.size() / 2.0, galley, fg);
+    resp
+}
+
+/// Coloured square with an icon.
+pub fn icon_tile(ui: &mut Ui, bg: Color32, fg: Color32, glyph: char, size: f32) {
+    let (r, _) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
+    ui.painter().rect_filled(r, CornerRadius::same(8), bg);
+    ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph, FontId::new((size * 0.48).round(), icons()), fg);
+}
+
+/// Coloured square with the number of a step.
+pub fn number_tile(ui: &mut Ui, n: usize, bg: Color32, fg: Color32) {
+    let (r, _) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::hover());
+    ui.painter().rect_filled(r, CornerRadius::same(7), bg);
+    ui.painter().text(r.center(), Align2::CENTER_CENTER, n, FontId::new(12.0, sb()), fg);
 }
 
 pub fn stat(ui: &mut Ui, value: &str, label: &str, tone: Tone, width: f32) {
@@ -463,6 +668,29 @@ pub fn stat(ui: &mut Ui, value: &str, label: &str, tone: Tone, width: f32) {
             ui.add(egui::Label::new(RichText::new(label).size(12.5).color(fg)).truncate());
         });
     });
+}
+
+/// A row of equally wide statistics over the whole width; two rows where one is too narrow.
+pub fn stats(ui: &mut Ui, items: &[(String, &str, Tone)]) {
+    let gap = ui.spacing().item_spacing.x;
+    let width = |n: usize| (ui.available_width() - (n - 1) as f32 * gap) / n as f32 - 24.0;
+    let per_row = if width(items.len()) < 90.0 { items.len().div_ceil(2) } else { items.len() };
+    let w = width(per_row).floor();
+    for row in items.chunks(per_row) {
+        ui.horizontal(|ui| {
+            for (value, label, tone) in row {
+                stat(ui, value, label, *tone, w);
+            }
+        });
+    }
+}
+
+/// Whether the available width is another one than in the last frame. A table
+/// with resizable columns keeps their widths, so it has to be reset then.
+pub fn width_changed(ui: &Ui) -> bool {
+    let (id, w) = (ui.id().with("last-width"), ui.available_width());
+    let old = ui.data_mut(|d| std::mem::replace(d.get_temp_mut_or(id, w), w));
+    (old - w).abs() > 0.5
 }
 
 pub fn nav_item(ui: &mut Ui, glyph: char, tile_ix: usize, label: &str, active: bool, badge: Option<(String, Tone)>) -> Response {
@@ -527,7 +755,9 @@ pub fn steps(ui: &mut Ui, labels: &[&str], current: usize) -> Option<usize> {
             };
             let txt = if done { ic::CHECK.to_string() } else { (i + 1).to_string() };
             let fam = if done { icons() } else { sb() };
-            let r = ui.add(egui::Button::new(RichText::new(txt).family(fam).size(12.0).color(fg)).fill(bg).stroke(Stroke::NONE).corner_radius(CornerRadius::same(99)).min_size(vec2(24.0, 24.0)));
+            let (c, r) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::click());
+            ui.painter().circle_filled(c.center(), 13.0, bg);
+            ui.painter().text(c.center(), Align2::CENTER_CENTER, txt, FontId::new(12.0, fam), fg);
             let r2 = ui.add(egui::Label::new(RichText::new(*l).family(if on { sb() } else { FontFamily::Proportional }).size(13.0).color(if on { p.text } else { p.text2 })).sense(Sense::click()));
             if r.clicked() || r2.clicked() {
                 clicked = Some(i);
@@ -666,5 +896,80 @@ mod click_card_tests {
     #[test]
     fn empty_part_of_a_card_selects_the_card() {
         assert_eq!(click(false), (false, true));
+    }
+}
+
+#[cfg(test)]
+mod size_tests {
+    use super::*;
+    use eframe::egui::{pos2, RawInput, Rect};
+
+    /// Everything one can type into or choose from is equally high, also in a
+    /// row that is higher, and badges do not grow with the row.
+    #[test]
+    fn controls_have_one_height() {
+        let ctx = egui::Context::default();
+        install_fonts(&ctx);
+        apply(&ctx, false, 0);
+        let mut got: Vec<(&str, f32, f32)> = Vec::new();
+        for _ in 0..2 {
+            got.clear();
+            let raw = RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1400.0, 600.0))), ..Default::default() };
+            let _ = ctx.run(raw, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.set_min_height(44.0);
+                        let (mut a, mut b, mut n) = (String::new(), String::from("Ảnh"), 5);
+                        got.push(("empty field", CONTROL_H, input_rect(&ui.add(input_sized(&mut a, "ví dụ: IMG_", 120.0))).height()));
+                        got.push(("mono field", CONTROL_H, input_rect(&ui.add(input_sized(&mut b, "", 120.0).font(egui::TextStyle::Monospace))).height()));
+                        let mut add = |name, want, r: Response| got.push((name, want, r.rect.height()));
+                        add("number", CONTROL_H, number(ui, egui::DragValue::new(&mut n)));
+                        add("drop-down", CONTROL_H, egui::ComboBox::from_id_salt("c").selected_text("Tên").show_ui(ui, |_| {}).response);
+                        add("menu", CONTROL_H, ui.menu_button(icon_label(ic::ADD, "Thêm", Color32::BLACK), |_| {}).response);
+                        add("primary", CONTROL_H, ui.add(primary("Tiếp tục")));
+                        add("primary with icon", CONTROL_H, ui.add(primary_icon(ic::ADD, "Tiếp tục")));
+                        add("secondary", CONTROL_H, ui.add(secondary("Quay lại")));
+                        add("secondary with icon", CONTROL_H, ui.add(icon_text(ic::DOC, "Thêm file")));
+                        add("danger", CONTROL_H, ui.add(danger("Xoá")));
+                        add("choice", CONTROL_H, ui.add_sized(vec2(80.0, CONTROL_H), choice("Tất cả", true)));
+                        add("icon button", ICON_BUTTON, icon_button(ui, ic::COPY, ""));
+                        add("badge", BADGE_H, badge(ui, "Hợp lệ", Tone::Ok));
+                    });
+                });
+            });
+        }
+        assert_eq!(got.len(), 13);
+        for (name, want, height) in got {
+            assert!((height - want).abs() < 0.01, "{name}: {height} instead of {want}");
+        }
+    }
+
+    /// The choices of a group are equally wide and end where the fields end.
+    #[test]
+    fn choices_are_equal_and_fill_the_panel() {
+        let ctx = egui::Context::default();
+        install_fonts(&ctx);
+        apply(&ctx, false, 0);
+        for (width, count, min) in [(324.0, 7, 91.0), (290.0, 3, 85.0), (290.0, 4, 95.0), (364.0, 8, 63.0), (354.0, 3, 145.0), (320.0, 2, 120.0), (320.0, 1, 60.0)] {
+            let mut cells: Vec<Rect> = Vec::new();
+            let mut area = Rect::NOTHING;
+            let raw = RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(width, 600.0))), ..Default::default() };
+            let _ = ctx.run(raw, |ctx| {
+                cells.clear();
+                egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| {
+                    grid(ui, count, min, CHOICE_MAX, |ui, _| cells.push(ui.add(choice("Đuôi file", false)).rect));
+                    area = ui.min_rect();
+                });
+            });
+            assert_eq!(cells.len(), count);
+            for c in &cells {
+                assert!((c.width() - cells[0].width()).abs() <= 1.0 && c.width() >= min - 1.0, "{width}/{count}: {cells:?}");
+                assert_eq!(c.height(), CONTROL_H, "{width}/{count}");
+            }
+            let right = cells.iter().map(|c| c.right()).fold(0.0, f32::max);
+            assert!(count == 1 || right == width, "{width}/{count}: ends at {right}");
+            assert!(cells.iter().all(|c| area.contains_rect(*c)), "{width}/{count}: {area:?}");
+        }
+        assert_eq!(grid_columns(290.0, 95.0, 4), 2, "2 + 2 instead of 3 + 1");
     }
 }

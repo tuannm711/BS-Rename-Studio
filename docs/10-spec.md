@@ -29,6 +29,7 @@ from there. "4.0" in documents 01–09 means the code that became v0.1.0.
 | Explorer menu, one window per selection (`EXP`) | Done | `explorer.rs`, `handover.rs`, `smoke.ps1` with 100 files |
 | Thumbnails (`THB`) | Done | `thumb.rs`, `thumbs.rs` |
 | Installer in Vietnamese (`INS-1`), documented formats (`FMT-1`) | Done | `installer/`, [11-file-formats.md](11-file-formats.md) |
+| One-click update (`UPD`) | Done; the installed copy is tested by CI only | `update.rs`, `smoke.ps1` |
 | Code signing (`SIG`) | Ready, switched off | CI signs with a throwaway certificate; a real one is **needed from the owner** (§9) |
 | `LICENSE` file | **Blocked**: needs the copyright holder's name | §9 |
 
@@ -55,7 +56,7 @@ because the command line, moving files and the Explorer menu all build on them.
 | `GEN-4` | Must refuse, with a clear message, a journal, preset or workspace written by a newer version. |
 | `GEN-5` | Must not do I/O on the UI thread. 20,000 files stay scrollable. |
 | `GEN-6` | Must have every UI string in Vietnamese and English. |
-| `GEN-7` | Must send nothing over the network. |
+| `GEN-7` | Must never send files, file names, settings or anything about the user over the network. The only connection is the update check and download (`UPD`), which can be switched off. |
 | `GEN-8` | Must pass Windows CI on `develop` before merging into `main`; releases come from `main` only. |
 
 ## 3. Release pipeline
@@ -77,7 +78,7 @@ because the command line, moving files and the Explorer menu all build on them.
 
 No automatic test covers these: drag and drop, the Windows file dialogs, files held open by Excel or
 Word, a real graphics driver, Windows 10, the wizard pages of the installer, the Explorer menu
-clicked with the mouse, scrolling through thousands of real photos on the Metadata screen. Steps: [05 §7](05-xay-dung-va-kiem-thu.md).
+clicked with the mouse, an update from the real GitHub (possible from the second release on), scrolling through thousands of real photos on the Metadata screen. Steps: [05 §7](05-xay-dung-va-kiem-thu.md).
 
 ## 4. Shared groundwork
 
@@ -212,6 +213,25 @@ CI runs the registered entry on 100 files through the Windows shell.
 | `INS-1` | Must offer the installer in Vietnamese. Inno Setup does not ship that translation; `installer/Vietnamese.isl` is the community file from its source repository, checked against the English messages. |
 | `FMT-1` | Must document the journal, preset and workspace formats and keep reading them in later versions. See [11-file-formats.md](11-file-formats.md). |
 
+### One-click update
+
+| ID | Requirement |
+|---|---|
+| `UPD-1` | Must ask GitHub for the latest release when the app starts and on *Check now* in Settings, in the background. The request carries nothing but the program's name. A failed check on start is shown in Settings only. |
+| `UPD-2` | Must offer only a version `X.Y.Z` that is newer and whose installer, portable exe and `SHA256SUMS.txt` are all uploaded. |
+| `UPD-3` | Must download and install only after the user clicked *Update*, and must ask first when files are open, because the window closes. |
+| `UPD-4` | Must build the download addresses itself, use HTTPS only, and discard a file that does not match `SHA256SUMS.txt` before it is written to disk. |
+| `UPD-5` | Must not update while a run changes files, in any window or `srs`: the update takes the run lock and keeps it until the app has closed. |
+| `UPD-6` | Must update an installed copy with the installer (its choices stay as they are) and a portable copy by exchanging the exe, and open the new version. When something fails, the old version stays in place. |
+| `UPD-7` | Must have a switch in Settings that stops the check on start. |
+
+What it protects against: a damaged or incomplete download. What it does **not** protect against: someone
+who can publish releases in this repository, because the sums come from the same place as the files.
+Only a signature closes that gap (`SIG`); once releases are signed, the app should also check the signature.
+
+The names of the release files and `AppId` in the installer are part of this contract: changing them
+cuts off every installed version from updates. Versions before `UPD` cannot update themselves.
+
 ### Switching signing on
 
 Add two secrets to the GitHub repository (*Settings → Secrets and variables → Actions*):
@@ -231,4 +251,4 @@ instead of a file; then only the `signtool` call in `scripts/sign.ps1` changes.
 ## 10. Out of scope
 
 Moving between drives, renaming inside archives, cloud drives' own APIs, editing metadata, macOS and
-Linux builds for users, automatic updates (`GEN-7`).
+Linux builds for users, updates that install without being asked (`UPD-3`).

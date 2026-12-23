@@ -205,16 +205,20 @@ mod tests {
     fn a_damaged_file_is_tried_once_until_it_changes() {
         let ctx = Context::default();
         let mut t = Thumbs::with_loader(&ctx, fake);
-        let pause = |t: &mut Thumbs, f: &FileEntry| {
-            for _ in 0..30 {
-                frame(t, &ctx, std::slice::from_ref(f));
+        for tries in 1..=2 {
+            // Ask until it was tried, however busy the computer is, then 30 times more.
+            let f = file(1, "bad.png", tries as u64);
+            let mut more = 0;
+            for _ in 0..5000 {
+                frame(&mut t, &ctx, std::slice::from_ref(&f));
                 std::thread::sleep(Duration::from_millis(1));
+                more += (BAD.load(Ordering::SeqCst) >= tries) as usize;
+                if more > 30 {
+                    break;
+                }
             }
-        };
-        pause(&mut t, &file(1, "bad.png", 1));
-        assert_eq!(BAD.load(Ordering::SeqCst), 1);
-        pause(&mut t, &file(1, "bad.png", 2));
-        assert_eq!(BAD.load(Ordering::SeqCst), 2);
+            assert_eq!(BAD.load(Ordering::SeqCst), tries);
+        }
         until(&mut t, &ctx, &[file(1, "good.png", 3)], 1);
         frame(&mut t, &ctx, &[file(2, "a.txt", 1), file(3, "none", 1)]);
         assert!(t.queue.0.lock().unwrap().waiting.is_empty());
