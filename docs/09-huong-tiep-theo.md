@@ -2,6 +2,8 @@
 
 Kế hoạch sau bản 4.0, viết để một phiên làm việc mới (kể cả trên cloud) bắt đầu được ngay. Cập nhật ngày 23/12/2026.
 
+> **Update, 23 December 2026.** The versioned plan and detailed requirements are now in [10-spec.md](10-spec.md), which wins where the two differ. Items 1.1, 1.2, 1.4 and 1.5 are done and ship as **v0.1.0** (called "4.0" below). Still open: `LICENSE` (1.3) and code signing (1.6). Work now happens on `develop`; see [CLAUDE.md](../CLAUDE.md).
+
 ## 1. Trạng thái hiện tại
 
 - Các chức năng trong thiết kế Figma (khung 01–12) đã làm xong. Bằng chứng nằm ở [05 · mục 6](05-xay-dung-va-kiem-thu.md#6-ma-trận-kiểm-chứng-chức-năng).

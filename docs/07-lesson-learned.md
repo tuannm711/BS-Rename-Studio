@@ -12,7 +12,7 @@ Mỗi mục gồm **Vấn đề → Nguyên nhân → Khắc phục → Bài h�
 
 ### L-02 · Có gcc trên PATH thì build hỏng vì đường dẫn chứa dấu cách
 - **Vấn đề:** khi cả thư mục `mingw64\bin` nằm trên PATH, build lỗi ở bước liên kết. Thư mục người dùng (`C:\Users\<tên có dấu cách>`) bị tách đôi.
-- **Khắc phục:** **không** đưa gcc vào PATH. Linker đi kèm rustup tự xử lý; chỉ cần dlltool và as.
+- **Khắc phục:** **không** đưa gcc vào PATH. Linker đi kèm rustup tự xử lý; chỉ cần dlltool và as. From v0.1.0, `build.ps1` hides folders with a MinGW gcc from its own PATH.
 - **Bài học:** đường dẫn có dấu cách là nguồn lỗi kinh điển trên Windows. Luôn thử build trong thư mục có dấu cách (dự án này nằm ở `D:\Projects\Smart Rename Studio`).
 
 ### L-03 · Phiên bản và feature của crate
@@ -156,3 +156,33 @@ Mỗi mục gồm **Vấn đề → Nguyên nhân → Khắc phục → Bài h�
 - **Vấn đề:** vài khung dựng xong bị trống; nhãn điều hướng xuống dòng; nội dung tràn khung.
 - **Khắc phục:** vẽ lại khung trống. Dùng font Medium cho nhãn điều hướng và cố định độ rộng. Dùng auto-layout với FILL/HUG đúng chỗ.
 - **Bài học:** sau mỗi lần dựng khung, chụp ảnh kiểm tra. Đặt biến màu và thành phần trước rồi mới ráp màn hình.
+
+## Release and CI
+
+New entries are in English (project rule 2).
+
+### L-29 · An MSVC build is not standalone by default
+- **Problem:** the README promises one exe that runs on a clean Windows, which was true for the `windows-gnu` build. CI builds with MSVC, whose default output needs `VCRUNTIME140.dll`, and a clean Windows may not have it.
+- **Fix:** link the C runtime statically in `.cargo/config.toml`. `smoke.ps1` fails if the exe mentions that DLL.
+- **Lesson:** changing the toolchain changes what the exe depends on. Check promises like "nothing to install" in CI, not on a development machine that has everything installed.
+
+### L-30 · A fixed width reserved for a control
+- **Problem:** on the Settings screen, "As recorded / Local / UTC" covered the description next to it. The row always kept 200 px for the control, and three buttons are wider.
+- **Fix:** `row` measures the control and gives the text what is left; when that is under 160 px the control moves to its own line. A test runs the row at several widths and checks that the two never overlap. The first version of the fix still started from the 200 px guess, so in a narrow window even small switches moved to their own line; the overlap test passed, and only a screenshot at 1100×680 showed it. The test now also checks *when* the control moves.
+- **Lesson:** do not guess the width of translated text. Measure it, and look at the screen at the smallest window size: a test that only checks for the old bug does not notice a new one.
+
+### L-31 · The app does not build on Linux as is
+- **Problem:** `cargo test -p srs-app` fails in `winit` on Linux with "platform not supported", because eframe's `x11` and `wayland` features are off.
+- **Fix:** add `--features eframe/x11` on the command line. `Cargo.toml` stays as it is, since users only get Windows builds.
+- **Lesson:** a cloud session can check layout and logic on Linux, but only Windows CI counts as proof.
+
+### L-32 · A layout test that could not fail
+- **Problem:** the first test for L-30 passed for every width, including with a broken `row`. `ui.set_width` does not narrow a panel, so every case ran in a panel almost 10,000 px wide.
+- **Fix:** give egui a real `screen_rect`, and assert the available width inside the test.
+- **Lesson:** see a new test fail before trusting it: run it against the old code, and assert that its setup is what you think it is.
+
+### L-33 · A GUI app that "hangs" on a CI machine
+- **Problem:** in the first smoke test the app never closed and saved no picture. The log only said "did not finish".
+- **Cause:** Mesa's `opengl32.dll` also needs `libglapi.dll`, which was not copied. After adding it, the same test passed. Windows most likely showed its missing-DLL message and waited for a click.
+- **Fix:** copy all three DLLs. When a step times out, `smoke.ps1` now lists the open windows and saves a picture of the desktop.
+- **Lesson:** a GUI failure is invisible in a text log. Save evidence on failure from the first version of the test. Keep slow builds and quick tests in separate CI jobs, so a failed test does not cost a rebuild.

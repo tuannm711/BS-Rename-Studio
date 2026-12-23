@@ -200,3 +200,29 @@ Kịch bản ở mục 4 gọi thẳng hàm của app, nên không chạm tới 
 | 12 | Mở `bang gia.csv` bằng Excel thật, đổi tên; đóng Excel, đổi lại | Lần đầu bỏ qua file CSV, file khác vẫn đổi; lần sau đổi xong |
 | 13 | Hoàn tác ngay | Về tên cũ, nội dung đã sửa giữ nguyên |
 
+## 8. CI and official builds
+
+Official builds come from GitHub Actions, not from a development machine.
+
+| | Development machine | CI and releases |
+|---|---|---|
+| Toolchain | `x86_64-pc-windows-gnu` or `-msvc` | `x86_64-pc-windows-msvc` |
+| C runtime | – | Linked statically (`.cargo/config.toml`), so no Visual C++ redistributable is needed |
+| Icon and version in the exe | Only with `-msvc` | Yes (`crates/srs-app/build.rs`) |
+| Installer | Optional, with Inno Setup 6 | `installer/SmartRenameStudio.iss` |
+
+`.github/workflows/ci.yml` runs on every push: tests, clippy, then a package job that builds the exe
+and the installer and runs `scripts/smoke.ps1`. That script uses the **real** exe and installer:
+
+1. open a folder given as an argument, rename 10 photos, check the files on disk;
+2. start the app again and undo the run from History, check that every name is back;
+3. install silently, open a `.srsw` through its file association, rename;
+4. uninstall, check that the program and the association are gone and the journals are not.
+
+The runner has no GPU, so the test uses Mesa's software OpenGL. It is not shipped. The window
+pictures are kept as the `screenshots` artifact of each run.
+
+Not covered by CI, still to be tried by hand before a release (section 7): drag and drop, the
+Windows file dialogs, files locked by Excel or Word, real GPU drivers, Windows 10.
+
+`.github/workflows/release.yml` runs when a `v*` tag is pushed. See [CLAUDE.md](../CLAUDE.md) for the steps.

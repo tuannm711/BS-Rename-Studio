@@ -394,7 +394,12 @@ impl App {
         app.adv.add(RuleKind::default_template());
         app.adv.selected = Some(1);
         app.reload_presets();
-        if app.s.reopen_last {
+        // Paths on the command line (double-clicked .srsw, "Open with", shortcuts)
+        // win over reopening the last workspace.
+        let args = paths_from_args(std::env::args_os().skip(1));
+        if !args.is_empty() {
+            app.open_paths(args);
+        } else if app.s.reopen_last {
             if let Some(p) = app.s.last_workspace.clone() {
                 if p.exists() {
                     app.open_workspace(&p);
@@ -1095,10 +1100,6 @@ impl App {
         if self.exec.is_some() {
             return;
         }
-        if dropped.len() == 1 && dropped[0].extension().map(|e| e.eq_ignore_ascii_case("srsw")).unwrap_or(false) {
-            self.open_workspace(&dropped[0].clone());
-            return;
-        }
         if self.screen == Screen::Mapping && dropped.len() == 1 {
             let e = dropped[0].extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).unwrap_or_default();
             if matches!(e.as_str(), "xlsx" | "xlsm" | "xls" | "xlsb" | "ods" | "csv" | "txt" | "tsv") {
@@ -1106,10 +1107,19 @@ impl App {
                 return;
             }
         }
-        if !self.screen.is_workspace() {
+        if !self.screen.is_workspace() && !single_workspace(&dropped) {
             self.go(Screen::Quick);
         }
-        self.add_inputs(dropped);
+        self.open_paths(dropped);
+    }
+
+    /// Open a single `.srsw` as a workspace; add anything else to the file list.
+    fn open_paths(&mut self, paths: Vec<PathBuf>) {
+        if single_workspace(&paths) {
+            self.open_workspace(&paths[0]);
+        } else {
+            self.add_inputs(paths);
+        }
     }
 
     // ------------------------------------------------------------------ view cache
@@ -1148,6 +1158,16 @@ impl App {
         self.view = Some(ViewCache { key, idx: idx.clone() });
         idx
     }
+}
+
+fn single_workspace(paths: &[PathBuf]) -> bool {
+    matches!(paths, [p] if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("srsw")))
+}
+
+/// Command-line arguments as absolute paths. Relative ones are resolved now,
+/// because a workspace or journal must never depend on the current directory.
+fn paths_from_args(args: impl Iterator<Item = std::ffi::OsString>) -> Vec<PathBuf> {
+    args.filter(|a| !a.is_empty()).map(|a| std::path::absolute(&a).unwrap_or_else(|_| PathBuf::from(a))).collect()
 }
 
 pub fn file_name(p: &Path) -> String {
@@ -1351,7 +1371,7 @@ impl App {
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = 0.0;
                         ui.label(RichText::new("Smart Rename").family(theme::bold()).size(16.0).color(p.text));
-                        ui.label(RichText::new("Studio · 4.0").size(12.0).color(p.text3));
+                        ui.label(RichText::new(concat!("Studio · ", env!("CARGO_PKG_VERSION"))).size(12.0).color(p.text3));
                     });
                 });
                 ui.add_space(18.0);
@@ -1654,4 +1674,25 @@ pub fn central_frame() -> Frame {
 pub fn side_frame() -> Frame {
     let p = pal();
     Frame::new().fill(p.surface).stroke(Stroke::new(1.0_f32, p.border)).inner_margin(Margin::same(18))
+}
+
+#[cfg(test)]
+mod open_tests {
+    use super::*;
+
+    #[test]
+    fn arguments_become_absolute_paths() {
+        let got = paths_from_args(["Ảnh Huế/a b.jpg", "", "x.srsw"].into_iter().map(Into::into));
+        let cwd = std::env::current_dir().unwrap();
+        assert_eq!(got, [cwd.join("Ảnh Huế").join("a b.jpg"), cwd.join("x.srsw")]);
+    }
+
+    #[test]
+    fn only_one_srsw_opens_as_a_workspace() {
+        let p = |v: &[&str]| v.iter().map(PathBuf::from).collect::<Vec<_>>();
+        assert!(single_workspace(&p(&["lo.SRSW"])));
+        assert!(!single_workspace(&p(&["lo.srsw", "a.jpg"])));
+        assert!(!single_workspace(&p(&["a.jpg"])));
+        assert!(!single_workspace(&[]));
+    }
 }
