@@ -56,6 +56,19 @@ impl WorkspaceFile {
         serde_json::from_value(v).map_err(|e| format!("Workspace hỏng: {e}"))
     }
 
+    /// The rules a run of this workspace uses (none for a spreadsheet mapping).
+    pub fn active_rules(&self) -> Vec<Rule> {
+        match self.mode {
+            Mode::Quick => {
+                // Numbering on its own is not followed by a second number.
+                let number = self.quick_numbering.iter().filter(|_| !matches!(self.quick_rule, Some(Rule { kind: crate::rules::RuleKind::Numbering { .. }, .. })));
+                self.quick_rule.iter().chain(number).cloned().collect()
+            }
+            Mode::Advanced => self.advanced_rules.clone(),
+            Mode::Mapping => Vec::new(),
+        }
+    }
+
     pub fn save(&self, p: &Path) -> Result<(), String> {
         let json = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
         let tmp = p.with_extension("srsw.tmp");

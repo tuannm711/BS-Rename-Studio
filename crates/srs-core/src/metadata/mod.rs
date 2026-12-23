@@ -178,6 +178,12 @@ pub fn file_fields(e: &FileEntry) -> Vec<MetaField> {
 }
 
 /// Read all metadata for one entry. Never panics.
+/// Read many files on all cores.
+pub fn read_all(files: &[FileEntry], opts: MetaOptions) -> std::collections::HashMap<u64, MetadataRecord> {
+    use rayon::prelude::*;
+    files.par_iter().map(|f| (f.id, read(f, opts))).collect()
+}
+
 pub fn read(e: &FileEntry, opts: MetaOptions) -> MetadataRecord {
     let mut fields = file_fields(e);
     let path = e.path.clone();

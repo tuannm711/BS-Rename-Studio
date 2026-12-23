@@ -25,6 +25,21 @@ pub enum Status {
     Excluded,
 }
 
+impl Status {
+    /// Stable name for scripts.
+    pub fn code(self) -> &'static str {
+        match self {
+            Status::Unchanged => "unchanged",
+            Status::Ok => "ok",
+            Status::Warning => "warning",
+            Status::Error => "error",
+            Status::Pending => "pending",
+            Status::Skipped => "skipped",
+            Status::Excluded => "excluded",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Row {
     pub id: u64,

@@ -51,6 +51,17 @@ pub enum RunStatus {
 }
 
 impl RunStatus {
+    /// Stable name for scripts.
+    pub fn code(self) -> &'static str {
+        match self {
+            RunStatus::Completed => "completed",
+            RunStatus::Partial => "partial",
+            RunStatus::Cancelled => "stopped",
+            RunStatus::Interrupted => "interrupted",
+            RunStatus::Reconciled => "reconciled",
+            RunStatus::InProgress => "in_progress",
+        }
+    }
     pub fn label_vi(self) -> &'static str {
         match self {
             RunStatus::Completed => "Hoàn tất",
