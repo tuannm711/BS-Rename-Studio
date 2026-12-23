@@ -55,6 +55,7 @@ src_v3.19/                 mã nguồn C# v3.19 (tham khảo)
 | [docs/06-nhat-ky-phat-trien.md](docs/06-nhat-ky-phat-trien.md) | Quá trình phát triển theo từng giai đoạn |
 | [docs/07-lesson-learned.md](docs/07-lesson-learned.md) | Vấn đề phát sinh, nguyên nhân, cách khắc phục |
 | [docs/08-tham-chieu.md](docs/08-tham-chieu.md) | Cú pháp mẫu tên, trường metadata, mã lỗi, bộ mẫu |
+| [docs/09-huong-tiep-theo.md](docs/09-huong-tiep-theo.md) | Kế hoạch sau bản 4.0, lưu ý khi làm trên cloud, tiêu chí hoàn thành |
 
 ## Giấy phép
 

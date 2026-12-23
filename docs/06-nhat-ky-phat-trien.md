@@ -108,6 +108,8 @@ Mục tiêu: chạy những phần mà kịch bản tự động không chạm t
 
 ## Việc có thể làm tiếp
 
+Kế hoạch chi tiết nằm ở [09-huong-tiep-theo.md](09-huong-tiep-theo.md). Tóm tắt:
+
 - Ảnh thu nhỏ trong màn Metadata.
 - Quy tắc di chuyển vào thư mục theo mẫu (cần mở rộng `plan` cho thao tác move và tạo thư mục).
 - CLI dùng chung `srs-core`.
