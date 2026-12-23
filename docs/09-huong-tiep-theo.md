@@ -3,8 +3,8 @@
 Kế hoạch sau bản 4.0, viết để một phiên làm việc mới (kể cả trên cloud) bắt đầu được ngay. Cập nhật ngày 23/12/2026.
 
 > **Update, 23 December 2026: this plan is done.** Everything below ships in **v0.1.0** (called "4.0"
-> here), except two points that need the owner: the name for `LICENSE` (1.3) and a signing certificate
-> (1.6). The current state and the requirements are in [10-spec.md](10-spec.md); this document is
+> here), except `LICENSE` (1.3), added right after it, and a signing certificate (1.6), which needs
+> the owner. The current state and the requirements are in [10-spec.md](10-spec.md); this document is
 > kept for its reasoning. Work happens on `develop`, see [CLAUDE.md](../CLAUDE.md).
 
 ## 1. Trạng thái hiện tại

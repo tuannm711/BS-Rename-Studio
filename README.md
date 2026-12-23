@@ -76,4 +76,4 @@ src_v3.19/                 mã nguồn C# v3.19 (tham khảo)
 
 ## Giấy phép
 
-MIT.
+[MIT](LICENSE) © 2026 tuannm711.
