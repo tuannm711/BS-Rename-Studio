@@ -1,0 +1,184 @@
+===== verify_m5_readonly_schedule.py =====
+PASS: symbolic slot model defined
+PASS: scheduler only reads preview and preflight
+PASS: source, target and dependencies re-validated
+PASS: no-op entries do not take scheduling steps
+PASS: cycle pivot is selected by traversing graph
+PASS: staging requires preflight disclosure
+PASS: schedule has bounded steps
+PASS: digest versions and ordered content
+PASS: no filesystem writes or native execution
+PASS: no authorized operation types or journal write
+PASS: read-only interface included
+PASS: test scenarios included
+PASS: source tests remain explicitly unexecuted
+Source-only scheduling checks 13/13; NO C# compilation or runtime verification
+===== verify_m5_durable_replay.py =====
+PASS: read-only replay source exists
+PASS: schema v2 required
+PASS: strict transitions intent/start/apply/verify
+PASS: bounds step count
+PASS: digest consistency check
+PASS: completed requires verified
+PASS: reports restart ambiguity
+PASS: no automatic resume/undo
+PASS: integrity verified before read
+PASS: read-only interface available
+PASS: no filesystem mutations or journal appends in replay
+PASS: not registered as executor
+PASS: tests cover crash ambiguity + damaged journal
+PASS: tests cover transition order + completion
+PASS: Windows gate includes v2.4
+v2.4 static checks: 15/15 (NO .NET build or xUnit executed)
+===== verify_m5_durable_staging_intent.py =====
+PASS contract_declared
+PASS journal_open
+PASS journal_item
+PASS journal_seal
+PASS fresh_separate_id
+PASS read_only_result
+PASS no_auto_recovery
+PASS no_reserved_name_claim
+PASS sealing_after_item_loop
+PASS verify_before_read
+PASS partial_is_incomplete
+PASS verify_shared_digest
+PASS unique_slot_check
+PASS unique_temp_path_check
+PASS reject_rewritten_path
+PASS reject_invalid_token
+PASS no_windows_file_mutation
+PASS no_executable_registration
+PASS test_reopen
+PASS test_interruption
+PASS 20/20 structural checks (no .NET execution)
+===== verify_m5_physical_staging_candidates.py =====
+PASS: dedicated read-only service contract
+PASS: read-only return model
+PASS: model has no execute capability
+PASS: model has no automatic recovery
+PASS: no reservation claim
+PASS: regenerate schedule before candidate
+PASS: compare digest AND steps
+PASS: stage/finalize slot pairing
+PASS: scan-time File ID required
+PASS: parent junction checked
+PASS: source read twice
+PASS: crypto RNG name token
+PASS: bounded retry
+PASS: check name absent twice
+PASS: unavailable path blocks
+PASS: conservative path length
+PASS: manifest digest ties schedule
+PASS: source tests include collision & stale schedule
+PASS: source tests include cancellation & reparse
+PASS: no mutation calls in new service
+PASS: not wired to WPF or CLI
+PASS: Windows gate contains v2.6 static check
+PASS: Windows gate contains runtime xUnit
+v2.6 source-boundary checks: 23/23; .NET build/xUnit/Windows NOT executed
+===== verify_m5_execution_readiness.py =====
+PASS readonly_contract
+PASS readonly_result
+PASS no_reserved_name_claim
+PASS no_auto_recovery
+PASS recompute_schedule
+PASS check_staging_digest
+PASS inspect_sealed_journal
+PASS require_exact_intent_entries
+PASS fresh_disk_audit
+PASS cross_check_source_file_id
+PASS double_check_temporary_name
+PASS check_source_after_temp
+PASS no_write_operation
+PASS no_user_mutation_wiring
+PASS unit_positive
+PASS unit_no_seal
+PASS unit_target_conflict
+PASS unit_source_change
+PASS unit_race
+PASS windows_verification_registered
+20/20 static source checks passed. .NET xUnit NOT run.
+===== verify_v315_rehearsal.py =====
+PASS schedule_regeneration
+PASS step_and_digest_match
+PASS occupied_destination_guard
+PASS conservation_guard
+PASS final_slot_guard
+PASS exact_final_spelling
+PASS no_mutation
+PASS explicit_no_permissions
+PASS eight_xunit_tests_authored
+PASS not_registered_in_ui_or_di
+PASS windows_verification_wired
+PASS ci_wired
+PASS: 12 v3.15 source boundary conditions; NOT .NET validation
+===== verify_v316_undo_rehearsal.py =====
+PASS forward_proof_required
+PASS steps_reversed
+PASS direct_inverse
+PASS stage_inverse_finalizes
+PASS finalize_inverse_stages
+PASS no_target_replace
+PASS file_count_preservation
+PASS original_spelling_restore
+PASS distinct_undo_digest
+PASS no_user_file_or_journal_write
+PASS permissions_denied
+PASS xunit_authored
+PASS not_ui_registered
+PASS windows_gate_integrated
+PASS ci_integrated
+PASS 15/15 source checks; no .NET compilation or runtime acceptance
+===== verify_v317_interrupted_undo.py =====
+PASS regenerate_full_forward
+PASS require_journal_schedule_binding
+PASS strict_step_indices
+PASS verified_prefix_only
+PASS unverified_states_not_accepted
+PASS forward_prefix_bound
+PASS inverse_only_verified
+PASS stage_and_finalize_reversed
+PASS no_replacement
+PASS preserves_every_file
+PASS digest_bound_to_operation_and_prefix
+PASS no_io_mutation
+PASS no_permissions
+PASS xunit_coverage_authored
+PASS windows_gate_wired
+PASS ci_wired
+16/16 static source conditions passed; not a C# build
+===== verify_v318_prefix_disk_checkpoint.py =====
+PASS: v3.18 prefix disk checkpoint source boundaries and 9 C# regressions present
+===== verify_v319_staging_disk_reconciliation.py =====
+PASS: 21 staging reconciliation source invariants; 7 fail-closed flags; 8 xUnit test cases written (NOT RUN)
+===== test_verify_v319_staging_disk_reconciliation.py =====
+----------------------------------------------------------------------
+Ran 9 tests in 0.001s
+
+OK
+===== test_m5_staging_disk_sandbox.py =====
+----------------------------------------------------------------------
+Ran 13 tests in 0.005s
+
+OK
+===== test_verify_v318_prefix_disk_checkpoint.py =====
+----------------------------------------------------------------------
+Ran 6 tests in 0.001s
+
+OK
+===== test_m5_prefix_disk_checkpoint_model.py =====
+----------------------------------------------------------------------
+Ran 10 tests in 0.040s
+
+OK
+Reference model: 5440 verified-prefix checkpoint cases
+===== test_m5_interrupted_undo_model.py =====
+----------------------------------------------------------------------
+Ran 12 tests in 0.055s
+
+OK
+Verified all prefixes of 873 permutations: 6269 prefix round trips
+PASS: projects XML 15 python scripts compiled 65
+
+SUMMARY (local Python only): 10 targeted M5 source gate scripts passed, 50 selected Python unittest cases passed (9+13+6+10+12); 15 csproj XML parsed; 65 Python scripts compiled. C# xUnit 10 authored NOT RUN. .NET SDK unavailable, Windows API/WPF NOT RUN. No automatic mutations authorized.

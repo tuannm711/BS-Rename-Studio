@@ -1,0 +1,1358 @@
+{
+  "version": "v2.5",
+  "scope": "Read-only disk reconciliation",
+  "status": "SOURCE_CANDIDATE_NOT_BUILT",
+  "fileCountExcludingManifest": 270,
+  "files": [
+    {
+      "path": ".editorconfig",
+      "sha256": "ca66f706dfec88f65e1db3a75da9eefa75b105cf328ae44a8fa7aa47d6504673",
+      "bytes": 371
+    },
+    {
+      "path": ".gitattributes",
+      "sha256": "7935342f50d6ae938da9e5569eac91dda25956b2ccebc072e7a1974f6c291f2a",
+      "bytes": 103
+    },
+    {
+      "path": ".github/workflows/ci-windows.yml",
+      "sha256": "9928d05752c2fa075e2965167cf1b9ed4cb44cbde1ff42b1e4e231169b1baa00",
+      "bytes": 910
+    },
+    {
+      "path": ".github/workflows/release-windows.yml",
+      "sha256": "0d2ff62994b63e9ecf3d25b938b0acbed6d4b6371b9875e64f7b87f4590c800c",
+      "bytes": 256
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "7a13b6950c01118eb863e0b5e9f80da34c5d9d6f419a3161b0dbb669c7cef71a",
+      "bytes": 189
+    },
+    {
+      "path": "AGENTS.md",
+      "sha256": "06a67cfa4df8c0cdf337f1875594e05909b8e3589093600073575bc4e118734a",
+      "bytes": 8682
+    },
+    {
+      "path": "Directory.Build.props",
+      "sha256": "cb3ff594d0be9067fd090d16e233e24948ccc9a27f659b8205fc0992bca157ad",
+      "bytes": 304
+    },
+    {
+      "path": "Directory.Packages.props",
+      "sha256": "be626da669bc4e0dac012fa6e242e9c5bb541065d499170195b95a4912d63aca",
+      "bytes": 611
+    },
+    {
+      "path": "M1_CANDIDATE_FILE_MANIFEST.json",
+      "sha256": "b82c98b3fdaa2df0166219137424e59b25743f2f1a3c375a3294d8f4fe18f8fe",
+      "bytes": 17161
+    },
+    {
+      "path": "M3_BUILDER_CANDIDATE_MANIFEST.json",
+      "sha256": "ba372fe12f8c5762a25f54715acb00af23151ba560d67c862ad8ea113ad13bde",
+      "bytes": 16534
+    },
+    {
+      "path": "M3_CANDIDATE_FILE_MANIFEST.json",
+      "sha256": "2ce6d3dc8bae9b1b239ee31212a3354cfbf43cd9fb3b7807987700fc2cf46213",
+      "bytes": 15709
+    },
+    {
+      "path": "M3_RAW_RESOLVER_CANDIDATE_MANIFEST.json",
+      "sha256": "6c72151d22a3880abc905686aea122de60e7c317a23d90dfcc59528d591b8116",
+      "bytes": 17334
+    },
+    {
+      "path": "M4_EXTENDED_CANDIDATE_v1.3_MANIFEST.json",
+      "sha256": "694ffcc8708364cae61c5e3e725f777ed4d141ad25b8bd06f73bbbf2d5b76a6e",
+      "bytes": 30527
+    },
+    {
+      "path": "M4_FORMULA_SAFETY_v1.5_MANIFEST.json",
+      "sha256": "fe94479bdf91c70ab46389baef0cfe0edc3b12ab49b82fe3fe568bff58958362",
+      "bytes": 30393
+    },
+    {
+      "path": "M4_HARDENING_v1.4_MANIFEST.json",
+      "sha256": "eada332bf1659800d6b3936eee17dbeb536a46ef2ac1d94452599d4398f75306",
+      "bytes": 31855
+    },
+    {
+      "path": "M4_MAPPING_CANDIDATE_MANIFEST.json",
+      "sha256": "55754c83a7996e4123536fb882adc9c69ff71f06e04de47e9c758597d23ff1c8",
+      "bytes": 19280
+    },
+    {
+      "path": "M5_DURABLE_REPLAY_v2.4_MANIFEST.json",
+      "sha256": "e375a33276af58662b2625b7a3072606467a3d1c1e8cd96b9e85adb14516b50d",
+      "bytes": 31833
+    },
+    {
+      "path": "M5_HANDLE_PRIMITIVE_v2.3_MANIFEST.json",
+      "sha256": "14ddbfbabdd3e3182e73dd9127694b8388caa4d3675f60b9a71aa7223ee1dfeb",
+      "bytes": 1016
+    },
+    {
+      "path": "M5_JOURNAL_v1.7_MANIFEST.json",
+      "sha256": "8624ce59afbe77e3874b67048605c4528f7bbdfe0db8aba3c85d9b86f1284043",
+      "bytes": 36002
+    },
+    {
+      "path": "M5_PREFLIGHT_v1.6_MANIFEST.json",
+      "sha256": "f9f6e7f034bea507da71522108497dfa7d09bbb7e55b11ec71077dcd84bc7bdd",
+      "bytes": 23274
+    },
+    {
+      "path": "M5_REVIEW_UI_v1.9_MANIFEST.json",
+      "sha256": "bb1322967c9e999511d0eec8a5ff439020952c093a0e44ae13d9e1d4b2db06ce",
+      "bytes": 39216
+    },
+    {
+      "path": "M5_REVIEW_v1.8_MANIFEST.json",
+      "sha256": "db4385af29bc8183889180ac509aefecb27dd3bcfa2ac7f8501e497301927cd9",
+      "bytes": 37469
+    },
+    {
+      "path": "M5_SCAN_IDENTITY_v2.2_MANIFEST.json",
+      "sha256": "4b230884508cea557003c31c46abe50324219fbbf8119abc10b432b748430a44",
+      "bytes": 43579
+    },
+    {
+      "path": "README.md",
+      "sha256": "ee848bc29fd5877bc55a88e70eef2c35e37d5eb77a4093713829bcb91e9bd822",
+      "bytes": 13287
+    },
+    {
+      "path": "SmartRenameStudio.slnx",
+      "sha256": "2e9d8136ba501a64f2ff9047b3a28268247a0ed3840f77873468755457c4d75b",
+      "bytes": 1193
+    },
+    {
+      "path": "Smart_Rename_Studio_M4_v1.2_Static_Validation.log",
+      "sha256": "85cddba7b580a9a6da7cb3a17dda6d0920460094b0222122da9e046fb92d2f1b",
+      "bytes": 2793
+    },
+    {
+      "path": "build/installer/README.md",
+      "sha256": "35608b8f8eb6272d8bceb39f668880ab26ea237e5d3cb0c134c78c5ffc53b056",
+      "bytes": 72
+    },
+    {
+      "path": "build/scripts/check_schedule_model.py",
+      "sha256": "ff8df419d5c4ef3a4a675e5516a35daf15d0c04bad55cc6da49b0ef0d21190c4",
+      "bytes": 3190
+    },
+    {
+      "path": "build/scripts/test_verify_dependencies.py",
+      "sha256": "33e14199cd4f58ff34079f40dfba6b208dcfa74fef99c0e63ac66395295854bc",
+      "bytes": 2884
+    },
+    {
+      "path": "build/scripts/verify-current-windows.ps1",
+      "sha256": "90718483e0d5e9ac603dd6d0991fa32473b58f819b7f66356eb6e2c85144f61d",
+      "bytes": 4517
+    },
+    {
+      "path": "build/scripts/verify-m0.ps1",
+      "sha256": "876b62aed62a32d1087af511c11d3eb55cf02121dda8b6f2a88af02f45f8691f",
+      "bytes": 4050
+    },
+    {
+      "path": "build/scripts/verify-m1.ps1",
+      "sha256": "f147d86dcdf47fbe164e3536643bdba8b9f06409156e6fb675be65a88bda3d3a",
+      "bytes": 703
+    },
+    {
+      "path": "build/scripts/verify-m2.ps1",
+      "sha256": "61a5392a94adb014defe64dfd3882ec3943030ba7263c0f021292fcc2efe6a5b",
+      "bytes": 716
+    },
+    {
+      "path": "build/scripts/verify-m3.ps1",
+      "sha256": "bc523f37d881c33bc4523a6917612b63616a8b364c27dfc38cbd615934486db6",
+      "bytes": 852
+    },
+    {
+      "path": "build/scripts/verify-m4.ps1",
+      "sha256": "6e6c66022dd28209a50fca7b335816116f04738c05b0824f6eeb3b6e18f4050e",
+      "bytes": 1003
+    },
+    {
+      "path": "build/scripts/verify_dependencies.py",
+      "sha256": "fab53b908772aa32c1a01c7ac98f1f12a4101e98705225926af1f81080f546b1",
+      "bytes": 7885
+    },
+    {
+      "path": "build/scripts/verify_m1_sql_schema.py",
+      "sha256": "51a25d8ecef31110eb88f22f51d6f2956c35e1b20cb40a5ea3f8abc34caaf3c6",
+      "bytes": 2190
+    },
+    {
+      "path": "build/scripts/verify_m1_ui.py",
+      "sha256": "e896efebe45afd57099ac46f4db215992e6db496634fbdb53925744776dc161a",
+      "bytes": 2018
+    },
+    {
+      "path": "build/scripts/verify_m2_advanced_ui.py",
+      "sha256": "8afa80234c90759548270c6d84a557274868e656dae93213f0984062c7e12b3d",
+      "bytes": 3382
+    },
+    {
+      "path": "build/scripts/verify_m2_structure.py",
+      "sha256": "f8eacdda0960866a19f547661c8d6f62269aa9ab24f2cbfe37e4947781136e34",
+      "bytes": 2186
+    },
+    {
+      "path": "build/scripts/verify_m3_builder.py",
+      "sha256": "a49236328d8be7618745bb013ad8640d65021cfdaa298173becd5402ec0c5af3",
+      "bytes": 3514
+    },
+    {
+      "path": "build/scripts/verify_m3_raw_resolver.py",
+      "sha256": "5aab4937f3cf98366b31ce33dc1a2f4d40c3d7008c4dbcf9801c7126c0a0a67c",
+      "bytes": 2864
+    },
+    {
+      "path": "build/scripts/verify_m3_structure.py",
+      "sha256": "ec44b59a4ac9ee7391af02accbff0e6ee4ab4f8c48a00e1e0a6e0d6ac93bc4bb",
+      "bytes": 3990
+    },
+    {
+      "path": "build/scripts/verify_m4_extended.py",
+      "sha256": "4faae44f01de81b01cd5892cfe642a280a71c8e6a9590f6c4348bbad65888d33",
+      "bytes": 2792
+    },
+    {
+      "path": "build/scripts/verify_m4_formula_safety.py",
+      "sha256": "297256c4e78cb66989bdc1ccc314c2ff844f817961f694f5b99a7852421a874f",
+      "bytes": 3067
+    },
+    {
+      "path": "build/scripts/verify_m4_structure.py",
+      "sha256": "0b618a776450fa6b0fc47e87e2dab4538c3224a2543babd8e112009c550a9d58",
+      "bytes": 2777
+    },
+    {
+      "path": "build/scripts/verify_m4_v14_safety.py",
+      "sha256": "6311222e43129bc5f44565f7267dc49626ebb5e735b56d93033d3a7e4958dad3",
+      "bytes": 1926
+    },
+    {
+      "path": "build/scripts/verify_m5_disk_reconciliation.py",
+      "sha256": "967d6abedeeffdf885d1658fe45322d5f2e49ca7b130cac85f4821aa88a6c96c",
+      "bytes": 3010
+    },
+    {
+      "path": "build/scripts/verify_m5_durable_replay.py",
+      "sha256": "7964b3077c7dfd64698b6a524a3303e83c149dca75c7a748f62751dc0b8e1edc",
+      "bytes": 2761
+    },
+    {
+      "path": "build/scripts/verify_m5_file_identity.py",
+      "sha256": "65e5b9f13372c83e1a2cab5d9a94289dd327c4ec7eb9ec720ab4d877bd3d882a",
+      "bytes": 3647
+    },
+    {
+      "path": "build/scripts/verify_m5_handle_primitive.py",
+      "sha256": "ce0bcbf29c3dcadec2a28d309a3ce5dac1221cd9dd5005ecd5775167da2f8d5f",
+      "bytes": 3401
+    },
+    {
+      "path": "build/scripts/verify_m5_journal.py",
+      "sha256": "c1ccd00d1816b3ae803125f48d65dd4f9d1ba1903dbecebaeff363f8a6a07025",
+      "bytes": 4609
+    },
+    {
+      "path": "build/scripts/verify_m5_preflight.py",
+      "sha256": "91b6eee7592648c167c33969bfaf492c611b7b495d20e4fc7489b900aa163a5d",
+      "bytes": 2662
+    },
+    {
+      "path": "build/scripts/verify_m5_readonly_schedule.py",
+      "sha256": "690df0d34e89510fa4f6c1e348684b0582cfd7dd1fff705451e78f369d25ba9b",
+      "bytes": 2689
+    },
+    {
+      "path": "build/scripts/verify_m5_review.py",
+      "sha256": "f02c51119298de93963a3d64d90f6345a7fddb29b1821789e9739a3b1349ab0e",
+      "bytes": 3830
+    },
+    {
+      "path": "build/scripts/verify_m5_review_ui.py",
+      "sha256": "c9c1086726f7b49c01f95b9e6409ce57db8b1a8c632aaf3c94141e0e7fbba963",
+      "bytes": 4380
+    },
+    {
+      "path": "build/scripts/verify_m5_scan_identity.py",
+      "sha256": "9fbbe8ea7bacf9ef077d2370725e52237c27771f37215ffc5b8e88084ae4a543",
+      "bytes": 3699
+    },
+    {
+      "path": "build/verification/M0-M5/linux-static-validation.log",
+      "sha256": "a943ad981b162b20cde0866b4b53eb276a3f155ea7a2f3693f2c8a83b27ab248",
+      "bytes": 4310
+    },
+    {
+      "path": "build/verification/M0-M5/v1.7-linux-static-validation.log",
+      "sha256": "496bf9aaa6c978f93b989edcefd702f5ea0dc6b561f85af180c51fcf60b170b5",
+      "bytes": 5483
+    },
+    {
+      "path": "build/verification/M0-M5/v1.8-linux-static-validation.log",
+      "sha256": "589d09b2c3a07a6f7b860b46d56775f00f1e846a773fe49ea2227f303a0c6b80",
+      "bytes": 6116
+    },
+    {
+      "path": "build/verification/M0-M5/v1.9-linux-static-validation.log",
+      "sha256": "f6e22920d68456e4dd6ec1d23f77a0691f0f696a9dfdcf37b14968748a9bf358",
+      "bytes": 7825
+    },
+    {
+      "path": "build/verification/M0-M5/v2.0-linux-static-validation.log",
+      "sha256": "8b477353389ce72a554111a53b396dc5078b478119a52b4bee6d7de8211ad0d2",
+      "bytes": 7848
+    },
+    {
+      "path": "build/verification/M0-M5/v2.0-logical-model-check.log",
+      "sha256": "d4e7866001fc10e3cfa0244894b3ce66f72bf4285cf2da02a09cab915df56bd9",
+      "bytes": 166
+    },
+    {
+      "path": "build/verification/M0-M5/v2.1-linux-static-validation.log",
+      "sha256": "a825f7c59090d2a1fc3887c6b501257a46d0276a9084b8fc91324fe882a1e444",
+      "bytes": 8504
+    },
+    {
+      "path": "build/verification/M0-M5/v2.2-linux-static-validation.log",
+      "sha256": "e9af468766e472d43da391377055cfaed9aa66aecac8304fde768a762cdfc7ac",
+      "bytes": 10115
+    },
+    {
+      "path": "build/verification/M0-M5/v2.3-linux-static-validation.log",
+      "sha256": "f0766c79ab34aae44b41458222ac44f26b64b777f3c6e5443601fb61b2475eba",
+      "bytes": 10656
+    },
+    {
+      "path": "build/verification/M0-M5/v2.4-linux-static-validation.log",
+      "sha256": "885bb16df811d9a02feb7eb89e7f01b6d314d1ed535afb43e887f14abacb2880",
+      "bytes": 11585
+    },
+    {
+      "path": "build/verification/M0-M5/v2.5-linux-static-validation.log",
+      "sha256": "e1d865acbe5efbec28f4d537fac090e58009b55a69ad6340930cc51565eeb941",
+      "bytes": 8361
+    },
+    {
+      "path": "build/verification/m4-v1.5-static-validation.log",
+      "sha256": "6626bf93fdd0d308e7cadbdd16a82af8bc6d1eda352ce837515b2de0265bbf50",
+      "bytes": 3898
+    },
+    {
+      "path": "design/ui-prototype.html",
+      "sha256": "4ad07d1d18123afa103175549db00a92d9cf2980d35b790f3b1c0f9e62828eff",
+      "bytes": 45487
+    },
+    {
+      "path": "docs/architecture/adr/ADR-009-plan-approval.md",
+      "sha256": "aefd0586d983a93866f1147485eca047c7dfd2d8dd1736155c0a392272e7ee60",
+      "bytes": 678
+    },
+    {
+      "path": "docs/architecture/adr/ADR-010-m0-sqlite-scope.md",
+      "sha256": "0bbf42b952a16109d4b22acd3ab309674f4113a4ee1276972f4e7434091ce6d2",
+      "bytes": 1074
+    },
+    {
+      "path": "docs/architecture/adr/ADR-011-m1-workspace-contracts.md",
+      "sha256": "d26535aba8c3c490b18a77e52dc3a393c3e37b0f90a53ef4661d234f8d0182b8",
+      "bytes": 2896
+    },
+    {
+      "path": "docs/architecture/adr/ADR-012-m1-workspace-ui-composition.md",
+      "sha256": "328bf895fd78970b37d5552746e93617f4121d22dd9446e98fb72d408b8e0588",
+      "bytes": 2789
+    },
+    {
+      "path": "docs/architecture/adr/ADR-013-m2-readonly-rules-preview.md",
+      "sha256": "cda1389167d5608e3e327401a0ac3933828fcdfac47536bee139558c7c3a35c5",
+      "bytes": 4292
+    },
+    {
+      "path": "docs/architecture/adr/ADR-014-m2-advanced-conditional-preview.md",
+      "sha256": "1dc01721a9ceb9f2b5a00fb8b74d2158b8f54058b7a5a124b28c19a1735c4036",
+      "bytes": 3546
+    },
+    {
+      "path": "docs/architecture/adr/ADR-015-m3-metadata-core-candidate.md",
+      "sha256": "7bd119b1bf7351427132691820654be550204140ff96024f82751309444b8e92",
+      "bytes": 2719
+    },
+    {
+      "path": "docs/architecture/adr/ADR-016-m3-metadata-builder-readonly.md",
+      "sha256": "19a3a36d8ad7958169f123e7ed842cd77e138cec03cce2bd91dcb3f314ad88bb",
+      "bytes": 3350
+    },
+    {
+      "path": "docs/architecture/adr/ADR-017-m3-raw-inventory-conflict-resolution.md",
+      "sha256": "e6689287143318854f6c601d3f55eb6d19f914c95a11480f9d68664588a3913c",
+      "bytes": 3189
+    },
+    {
+      "path": "docs/architecture/adr/ADR-018-m4-table-mapping-candidate.md",
+      "sha256": "2ab2508001e65272aae87f051363488ec7900565f85fcee7cb6b6dbc936b6206",
+      "bytes": 2540
+    },
+    {
+      "path": "docs/architecture/adr/ADR-019-m4-manual-template-export.md",
+      "sha256": "57bcd683de6c04adf091cf7c5a8151dbc81a6cea83169e8a2f7540c5c6a1dd5f",
+      "bytes": 1623
+    },
+    {
+      "path": "docs/architecture/adr/ADR-020-m4-safety-review-and-windows-verification.md",
+      "sha256": "2ad06e61da1aaa19ed56d72c7da2deaee15e34247afc4849a99ba645bc5660fa",
+      "bytes": 2498
+    },
+    {
+      "path": "docs/architecture/adr/ADR-021-m4-excel-formula-trust-and-ooxml-integrity.md",
+      "sha256": "509d0243acd7bdb3a5daf1ffdf2d0f326b4e6052053deef693795f2f3363bc94",
+      "bytes": 2687
+    },
+    {
+      "path": "docs/architecture/adr/ADR-022-m5-readonly-execution-preflight.md",
+      "sha256": "aa57bca62830118cd96cd5d78d7742168920b3a181b0f0cbd87d2bc7a9adbddf",
+      "bytes": 3030
+    },
+    {
+      "path": "docs/architecture/adr/ADR-023-m5-durable-journal-before-execution.md",
+      "sha256": "d88b2d516a53dd3ec2c75c795476202c964a1705c7f97b73531b70cfa0ced63d",
+      "bytes": 2932
+    },
+    {
+      "path": "docs/architecture/adr/ADR-024-m5-readonly-review-acknowledgement.md",
+      "sha256": "67452a0caf4eb24aa088b986648d42be82d5acb75950e16a0270bfa0e83a879b",
+      "bytes": 4432
+    },
+    {
+      "path": "docs/architecture/adr/ADR-025-m5-readonly-review-ui.md",
+      "sha256": "21a4acc5b6f4b062bc70fab710686594cb21324f130d2d24a1b39574d89cb2fd",
+      "bytes": 3942
+    },
+    {
+      "path": "docs/architecture/adr/ADR-026-m5-readonly-logical-rename-schedule.md",
+      "sha256": "d76eacb9f490dc55bba8b1ed34850b8945349d4be67eee48c038ab4f5978b8c6",
+      "bytes": 3428
+    },
+    {
+      "path": "docs/architecture/adr/ADR-027-m5-windows-handle-identity-observation.md",
+      "sha256": "27c0a012c8f09873baee0ba4182956d3b4f352db480c8b724eee4de6e2c2b19d",
+      "bytes": 3446
+    },
+    {
+      "path": "docs/architecture/adr/ADR-028-workspace-scan-windows-file-identity.md",
+      "sha256": "c913f4386db9ed9c830a331ca9f089b63dc1664701334ae6346d3859747ade10",
+      "bytes": 3456
+    },
+    {
+      "path": "docs/architecture/adr/ADR-029-unwired-handle-bound-no-overwrite-primitive.md",
+      "sha256": "ec30d404edd8784e6ebee93d57c018fd139b685a6db3eb78cb4365263b924bd3",
+      "bytes": 4119
+    },
+    {
+      "path": "docs/architecture/adr/ADR-030-durable-execution-evidence-state-replay.md",
+      "sha256": "854efe111723c56b73011620a5c87335122104cb7aeab75707418c88c9ffb85f",
+      "bytes": 3582
+    },
+    {
+      "path": "docs/architecture/adr/ADR-031-readonly-journal-disk-reconciliation.md",
+      "sha256": "52bbb27c37eb0aae1ffa3f85ff1578bee90ba3d3054b6c2d0980f8fc728fc838",
+      "bytes": 3344
+    },
+    {
+      "path": "docs/architecture/metadata-contract.md",
+      "sha256": "30df3b5a28fce531e71f24e9667004a29a6458968649d76357d5e857a6457d6c",
+      "bytes": 542
+    },
+    {
+      "path": "docs/architecture/persistence.md",
+      "sha256": "d1fa7d2d0057fe23321f9481cd4bc1c1eef2af641abb31a8f23d81d4d64e132a",
+      "bytes": 363
+    },
+    {
+      "path": "docs/architecture/rename-safety.md",
+      "sha256": "0f2769b38033d24fd8b2dc36ce01619924152e7886c39b53eb3b5d9a3f144fcc",
+      "bytes": 845
+    },
+    {
+      "path": "docs/architecture/rule-language.md",
+      "sha256": "33993005a397eb5653b6e6023c8253572705168b70787ffca46055a1fd5c2e26",
+      "bytes": 414
+    },
+    {
+      "path": "docs/architecture/system-overview.md",
+      "sha256": "4d123a29fef317de1f94d3c491f5efa630978e398d3bd485181f048bd59c50b7",
+      "bytes": 770
+    },
+    {
+      "path": "docs/compliance/third-party-licenses.md",
+      "sha256": "5e7aebbe222d031c76711e2b8651bcc7c50caa6e2ca98574255ae462cb6e4a4c",
+      "bytes": 342
+    },
+    {
+      "path": "docs/product/codex-handoff-m0.md",
+      "sha256": "59ac28293555a4e63cd212a39d195562ccf9a2ddd1f7facc4012ee7ed73efe34",
+      "bytes": 3264
+    },
+    {
+      "path": "docs/product/functional-spec-v0.2.md",
+      "sha256": "940a7483227535822874c5bd0c181cb7d3b5a346487267cb2595d771002d439d",
+      "bytes": 21490
+    },
+    {
+      "path": "docs/product/technical-spec-v0.3.md",
+      "sha256": "d56faf84fbba1c7c9cb7899d288ea8d4efe04a10f0d41ab670955a8094748db7",
+      "bytes": 49697
+    },
+    {
+      "path": "docs/testing/acceptance-matrix.md",
+      "sha256": "1286f9ab3c2fd3ffe2fa3e477ad897e75192e31baa4a40964a858812f9021503",
+      "bytes": 376
+    },
+    {
+      "path": "docs/testing/benchmark-protocol.md",
+      "sha256": "1ca1e034d385ce6b994080b43da075b9d257745f227ce7568b8a7a16b5685e6f",
+      "bytes": 265
+    },
+    {
+      "path": "docs/testing/m0-m4-windows-gate-v1.4.md",
+      "sha256": "6346dff8f09700436c288df67cbb3c83ef7ef7cf49c2778bd91da4eb4fcaec2c",
+      "bytes": 2068
+    },
+    {
+      "path": "docs/testing/m0-windows-verification.md",
+      "sha256": "56cb3b1e914025bdf0eed37bfae5b1f0a9d3d044d7a8b1272417c3cb74870d07",
+      "bytes": 2614
+    },
+    {
+      "path": "docs/testing/m1-workspace-ui-smoke.md",
+      "sha256": "4a1ed8377c075acbb132feccaccf5c2ab6598a9bf99432aaaf229121dc2754f4",
+      "bytes": 2060
+    },
+    {
+      "path": "docs/testing/m2-advanced-windows-smoke.md",
+      "sha256": "83de6978418e42308496b17e59fa225f14cd9d91d785a47c59048de5b038a001",
+      "bytes": 2526
+    },
+    {
+      "path": "docs/testing/m3-builder-smoke.md",
+      "sha256": "fd6b42be667c120d3b4041ee94e962548451c8bda0ca9c234b99bc2572ff39b9",
+      "bytes": 2893
+    },
+    {
+      "path": "docs/testing/m3-metadata-smoke.md",
+      "sha256": "3749e50f2e7044ae376274152fb0d3d0cb6fb974020adb6d1e3ab135670a890b",
+      "bytes": 1735
+    },
+    {
+      "path": "docs/testing/m4-extended-v1.3-windows-smoke.md",
+      "sha256": "bd0d2866bc0fc98b66a37a3fd299498c741768a9ebd8a47b199d7f1b6bc40054",
+      "bytes": 2001
+    },
+    {
+      "path": "docs/testing/m4-mapping-windows-smoke.md",
+      "sha256": "9fb8afae06fbd157672af9bdc6804818566199e4f8b27b7544574664dc047248",
+      "bytes": 1900
+    },
+    {
+      "path": "docs/testing/m5-disk-reconciliation-windows-smoke.md",
+      "sha256": "b8c41cea1496e3b41f191473921a8142da16696792b31dc73a166bc56a776728",
+      "bytes": 1486
+    },
+    {
+      "path": "docs/testing/m5-handle-primitive-v2.3-windows-smoke.md",
+      "sha256": "210acaf6535c0f56c297602a65b0b7414897d74e5c34505d2b34d6d23070d2e2",
+      "bytes": 2088
+    },
+    {
+      "path": "docs/testing/m5-logical-schedule-windows-smoke.md",
+      "sha256": "ce89b33adef558680224ec88ba8619cae90a0de0870b700211aea54dbf333aa6",
+      "bytes": 1343
+    },
+    {
+      "path": "docs/testing/m5-review-ui-windows-smoke.md",
+      "sha256": "84db36fff64b6e21c27af842cb1e14237cb369884514ab83ff3c1d0aedaa7526",
+      "bytes": 2593
+    },
+    {
+      "path": "docs/testing/metadata-coverage.md",
+      "sha256": "bb892ad60278adf4dd9fef4eb47b33c8a8c17394ec7785953a273b3afcdd3f69",
+      "bytes": 1857
+    },
+    {
+      "path": "docs/work-tracking/current-work.md",
+      "sha256": "4b1e580cbe96dc89d4e02b84cc299dd8df6447b8062f29239044aae595335b21",
+      "bytes": 4768
+    },
+    {
+      "path": "docs/work-tracking/m0-implementation-report.md",
+      "sha256": "a5d8b1d6f1b408ac561c7afa218eadb35556b3e3dc1bc05bb1b42dcbd6bd734b",
+      "bytes": 4108
+    },
+    {
+      "path": "docs/work-tracking/m0-verification-hardening-report.md",
+      "sha256": "6ea805a85107d675e33d642513411e23f3eb4150929ff6492286adc261f10b5e",
+      "bytes": 2934
+    },
+    {
+      "path": "docs/work-tracking/m1-candidate-progress.md",
+      "sha256": "d9da0aadf8d746c4d658c06db75a2ad8ef831325b35173fce9f82ec8f4644f74",
+      "bytes": 2196
+    },
+    {
+      "path": "docs/work-tracking/m1-ui-candidate-progress.md",
+      "sha256": "5fc4de1e2bb74e4ba0c6f8a28ff06ef12f3518f14417ea0c19af13cf10641068",
+      "bytes": 1977
+    },
+    {
+      "path": "docs/work-tracking/m2-advanced-v0.8-progress.md",
+      "sha256": "89587dd697e12a5ec7fa6704e3b9459efc16b5d12702161c9b518b240342914e",
+      "bytes": 4123
+    },
+    {
+      "path": "docs/work-tracking/m2-candidate-progress.md",
+      "sha256": "6d861521bb58ce42f15407cee763e587b1d2eea3e03a09456b24fc4ba8a0b8fd",
+      "bytes": 4083
+    },
+    {
+      "path": "docs/work-tracking/m3-builder-v1.0-progress.md",
+      "sha256": "40aac3709a51b508c3b77935b17c24acd2148b267fca4ee77c581006028567f9",
+      "bytes": 2761
+    },
+    {
+      "path": "docs/work-tracking/m3-metadata-v0.9-progress.md",
+      "sha256": "e3f6c961ebd4447690e58d60131d36377b2824476479e39fd2a2b9d04127418b",
+      "bytes": 3539
+    },
+    {
+      "path": "docs/work-tracking/m3-raw-resolver-v1.1-progress.md",
+      "sha256": "f4bee0af24241891ae18e6651617d9ce6c5c28ad920ce141723fe538d80f515f",
+      "bytes": 1431
+    },
+    {
+      "path": "docs/work-tracking/m4-formula-safety-v1.5-progress.md",
+      "sha256": "beedf9d096867b7918fd5e9b8e7366c437ff9ac1b5b120ddbfb01bfaaabf40a5",
+      "bytes": 1708
+    },
+    {
+      "path": "docs/work-tracking/m4-hardening-v1.4-progress.md",
+      "sha256": "11c1d9babbbcbd119733199bd9868e34eefd6f0ab441a1c70b8106f24e4327aa",
+      "bytes": 1673
+    },
+    {
+      "path": "docs/work-tracking/m4-mapping-v1.3-progress.md",
+      "sha256": "4c5bf7cea76ebec3e4fca2e6eba50e05044538bfafebb780f8c1c9c7ac997231",
+      "bytes": 2518
+    },
+    {
+      "path": "docs/work-tracking/m4-table-mapping-v1.2-progress.md",
+      "sha256": "0e16287b781c7098881e81ab4a55afc69af7446ae11d22a9492f933bf63ad675",
+      "bytes": 2299
+    },
+    {
+      "path": "docs/work-tracking/m5-disk-reconciliation-v2.5-progress.md",
+      "sha256": "d149066794eb95ac1e7ccd1acfa87f770183b25269dce16d63ed508acc41356f",
+      "bytes": 1580
+    },
+    {
+      "path": "docs/work-tracking/m5-durable-state-replay-v2.4-progress.md",
+      "sha256": "9bea9211dc05446623b7f7a53f0b56ac549f25d410b99e53456c05413bab23c2",
+      "bytes": 1628
+    },
+    {
+      "path": "docs/work-tracking/m5-handle-rename-v2.3-progress.md",
+      "sha256": "27a6483c33f02562408bf92ba349ce84554c2da9b676eabd7d136222be939a3c",
+      "bytes": 1308
+    },
+    {
+      "path": "docs/work-tracking/m5-identity-v2.1-progress.md",
+      "sha256": "bf5a3354100e4b888cabae1a71e13eec018a8a7167f51b7305647e05acd925ff",
+      "bytes": 1386
+    },
+    {
+      "path": "docs/work-tracking/m5-journal-v1.7-progress.md",
+      "sha256": "59ce2871a9431b7a2471f2a0aab653e3bf5ef529ed923ac45789d2a9af5588f4",
+      "bytes": 2568
+    },
+    {
+      "path": "docs/work-tracking/m5-logical-schedule-v2.0-progress.md",
+      "sha256": "a3120580ee94450a89cf91a0640a99051ff29b1bb60aba6aa1836c03ae02ab1b",
+      "bytes": 2027
+    },
+    {
+      "path": "docs/work-tracking/m5-preflight-v1.6-progress.md",
+      "sha256": "260d33016d74d59f205fdbd76d23bc35354acd83c02a753f75ac9e3bb6de0808",
+      "bytes": 1690
+    },
+    {
+      "path": "docs/work-tracking/m5-review-ui-v1.9-progress.md",
+      "sha256": "349061b674a2dae0d97e2799b7bd1f699ae672a9ca3ea6e704c5c9860c503ab4",
+      "bytes": 1839
+    },
+    {
+      "path": "docs/work-tracking/m5-review-v1.8-progress.md",
+      "sha256": "6b46630780cec9233d0059ea21ab623b1cbb8f2137f62ea563f8c0fbe67ed951",
+      "bytes": 2193
+    },
+    {
+      "path": "docs/work-tracking/m5-scan-identity-v2.2-progress.md",
+      "sha256": "4f9c63f01cf20b29096658b29d63b7bb441eb8f4ae58cf66c4870013715d01df",
+      "bytes": 1752
+    },
+    {
+      "path": "docs/work-tracking/m5-v2.3-report.md",
+      "sha256": "51d9dd814bae068b04b26b2b17b5ac9c0c2cc9d1027d781193e822a11db978ed",
+      "bytes": 3476
+    },
+    {
+      "path": "docs/work-tracking/roadmap.md",
+      "sha256": "d4225c89e9dfa045c46660e5755fb1ff2c17c05d14fcf8221166aca8877fc7c0",
+      "bytes": 1147
+    },
+    {
+      "path": "docs/work-tracking/work-debt.md",
+      "sha256": "22e8324ff03169b64962203abbddcbb7dfb20bcd75abd8a0ff354708bd7d053d",
+      "bytes": 11385
+    },
+    {
+      "path": "global.json",
+      "sha256": "20c93ca7812d0a9825eef71217156f95ab2f4fe5aadfeb22ebc1c24b630018d3",
+      "bytes": 111
+    },
+    {
+      "path": "src/SmartRename.Application/Contracts.cs",
+      "sha256": "8625dab3b25de25992f70fb674e88395b41a9b0cd12c2e692b654c72958bb9ba",
+      "bytes": 5707
+    },
+    {
+      "path": "src/SmartRename.Application/ExecutionEvidenceReplay.cs",
+      "sha256": "5c712144ed9fc6d6deecc2d0d5c05dd8239e9f155608ef2b8da1828811e391a2",
+      "bytes": 11642
+    },
+    {
+      "path": "src/SmartRename.Application/ReadOnlyOperationReviewService.cs",
+      "sha256": "8c718f79d7cab2beb6e45bec55de709bd4eca14bd168ae8774efc419b05603e6",
+      "bytes": 12427
+    },
+    {
+      "path": "src/SmartRename.Application/ServiceRegistration.cs",
+      "sha256": "55ee0f8d0ce6dc184aa56a02314b40dfe8d8e9ea146c162aa8df9fddee2bcab3",
+      "bytes": 765
+    },
+    {
+      "path": "src/SmartRename.Application/SmartRename.Application.csproj",
+      "sha256": "9b327a640189b20fb56d372a3c06d359832941f66f392f9e55549eb7494fdd01",
+      "bytes": 403
+    },
+    {
+      "path": "src/SmartRename.Application/TableContracts.cs",
+      "sha256": "35e00779b7cb074343acd7a79bfecd4f19730527bbb56c8ee822020d987973ed",
+      "bytes": 1560
+    },
+    {
+      "path": "src/SmartRename.Application/WorkspaceContracts.cs",
+      "sha256": "049bfd8eacb612763699eb375ee3a1635792720d4d80893da5433b8fd74ba92d",
+      "bytes": 1065
+    },
+    {
+      "path": "src/SmartRename.Application/WorkspaceCoordinator.cs",
+      "sha256": "97c9688979d07e1254233a1578ae1c3042e20547f83528d9a7fe20890cebe956",
+      "bytes": 5746
+    },
+    {
+      "path": "src/SmartRename.Cli/Program.cs",
+      "sha256": "5be2f79bc052b7497248649f7b5e1bee6f5e3f6f41d22d89b3df2afc5cd00ff4",
+      "bytes": 208
+    },
+    {
+      "path": "src/SmartRename.Cli/SmartRename.Cli.csproj",
+      "sha256": "f9093edc2244948ccdaa733205b6d40da989a4c7ce9c1bf57563a00b95565e15",
+      "bytes": 381
+    },
+    {
+      "path": "src/SmartRename.Desktop/App.xaml",
+      "sha256": "ff7d7f6924c07f28ca546873a8a684a4aaeb5052072ca73c2c921c9d199b00b2",
+      "bytes": 309
+    },
+    {
+      "path": "src/SmartRename.Desktop/App.xaml.cs",
+      "sha256": "9e2784bff9810dc2b9edd9def9cb272beb27f0f9cd217ddb10039b748d8b48d8",
+      "bytes": 96
+    },
+    {
+      "path": "src/SmartRename.Desktop/MainWindow.xaml",
+      "sha256": "cab06e0392a537ed4763712e3ec06e1202eb07bb966ed7adcc66572ac0b9c2af",
+      "bytes": 28048
+    },
+    {
+      "path": "src/SmartRename.Desktop/MainWindow.xaml.cs",
+      "sha256": "b3a6cdf6a0bcfed7deee44dce573b21f96c3437513ce363d4b47e5d77a156877",
+      "bytes": 7437
+    },
+    {
+      "path": "src/SmartRename.Desktop/OperationReviewWindow.xaml",
+      "sha256": "3fbec9cb31d92f8fe0e2a5c3076e4bf4f2e750da7dba21e96a2f6dbe251e4373",
+      "bytes": 4603
+    },
+    {
+      "path": "src/SmartRename.Desktop/OperationReviewWindow.xaml.cs",
+      "sha256": "4b90fce7face8d1ec4ccca0fe55339a516a000418ec379b6583b019273830f70",
+      "bytes": 2900
+    },
+    {
+      "path": "src/SmartRename.Desktop/SmartRename.Desktop.csproj",
+      "sha256": "beed2e7d0ef987f0aee818b7fecb8fc3f4695f54fb6de85e49d0111c3e6b902e",
+      "bytes": 568
+    },
+    {
+      "path": "src/SmartRename.Desktop/ViewModels/AdvancedRuleRow.cs",
+      "sha256": "53056be5c72dad692fe05f1bf541be653ac90cc59118d0ea39d6b4ad63e635b9",
+      "bytes": 4887
+    },
+    {
+      "path": "src/SmartRename.Desktop/ViewModels/WorkspaceMappingViewModel.cs",
+      "sha256": "faae1b633c653ce54e88d8b91217c6f2ba4cd7223c38072e660718cfcaf89b10",
+      "bytes": 14198
+    },
+    {
+      "path": "src/SmartRename.Desktop/ViewModels/WorkspaceViewModel.cs",
+      "sha256": "d90a9ab45eccf6b4f754cb20e30877361afa9e7ca4990ef84c9e33a3746cd644",
+      "bytes": 36148
+    },
+    {
+      "path": "src/SmartRename.Domain/DiskReconciliationModels.cs",
+      "sha256": "f3585ffab66714a8211a417b382d37fa93c9fd4d2f2b1b3e49af5f62eefe63ba",
+      "bytes": 1661
+    },
+    {
+      "path": "src/SmartRename.Domain/DurableExecutionReplayModels.cs",
+      "sha256": "dfebf0fbb9f5d98346d1620198af7bce6a2b14a00301ad6630f0cf6b2a00a2b3",
+      "bytes": 1291
+    },
+    {
+      "path": "src/SmartRename.Domain/ErrorModels.cs",
+      "sha256": "1827a96b98a4c9b9855ec0d276b92f8634384543676e0ddced7485741b14fc80",
+      "bytes": 2108
+    },
+    {
+      "path": "src/SmartRename.Domain/ExecutionPreflightModels.cs",
+      "sha256": "f2d80722c3ed6f4c577416f316fe0afa121ab71c0635d77dd4055f146ed859d2",
+      "bytes": 1097
+    },
+    {
+      "path": "src/SmartRename.Domain/FileModels.cs",
+      "sha256": "43cef1fb2f2eab3862bc37a9803f00dd40c252108b1cb2fa323392c0ddd0d9c5",
+      "bytes": 867
+    },
+    {
+      "path": "src/SmartRename.Domain/MappingModels.cs",
+      "sha256": "932a4e181a421f9ab7a6cc15e46c4ada9f6e78ec59bd439c702efb068938c8f6",
+      "bytes": 537
+    },
+    {
+      "path": "src/SmartRename.Domain/MetadataModels.cs",
+      "sha256": "b819f896a2d92cf889cf90f1adab9859d91c53cbc896bcc9b01b086b470a2c52",
+      "bytes": 1915
+    },
+    {
+      "path": "src/SmartRename.Domain/OperationJournalModels.cs",
+      "sha256": "72e5fa09399b6fb6bb3134fb8de804cb8cdcf53cb9149dd2adf686cf5d00de9a",
+      "bytes": 697
+    },
+    {
+      "path": "src/SmartRename.Domain/OperationModels.cs",
+      "sha256": "eda71cc2816db8f8a906b6e46c617ce3d4fb1e2fbe8f170162c4458f676a89c2",
+      "bytes": 1927
+    },
+    {
+      "path": "src/SmartRename.Domain/OperationReviewModels.cs",
+      "sha256": "79bb2a8349486882709bfa978d9bcf3f0f109cd40e6830cf2a2da9d573be9354",
+      "bytes": 1243
+    },
+    {
+      "path": "src/SmartRename.Domain/PreviewModels.cs",
+      "sha256": "737c5022dbb5a7143d2e21b07be53544ae047f49cf975a8353df808d00f95d5b",
+      "bytes": 684
+    },
+    {
+      "path": "src/SmartRename.Domain/ReadOnlyRenameScheduleModels.cs",
+      "sha256": "7520d993ba28c3e54341c314fa2c4607096a03d1a7fe82f88001e6cb354106ef",
+      "bytes": 905
+    },
+    {
+      "path": "src/SmartRename.Domain/RuleModels.cs",
+      "sha256": "52e500f7678dabd7f073d5a2ecb2f41c75f9426f0b20083756cc8ee1616a83e1",
+      "bytes": 1552
+    },
+    {
+      "path": "src/SmartRename.Domain/SmartRename.Domain.csproj",
+      "sha256": "46e88316ddb9539536295a6a3e483aaa0ee08d6dd3c21480e6accd2ed56efc71",
+      "bytes": 166
+    },
+    {
+      "path": "src/SmartRename.Domain/TabularModels.cs",
+      "sha256": "8ec9c6b90a61eeb1d1a3a7580acfb8a9a8fe2e9c2162de251146b377ab86f97a",
+      "bytes": 1215
+    },
+    {
+      "path": "src/SmartRename.Domain/ValidatedPreviewDigest.cs",
+      "sha256": "760be2c7757279b02bb2c5832623a8339cf492e92b52779c5afe8ff1d1131fd7",
+      "bytes": 1946
+    },
+    {
+      "path": "src/SmartRename.Domain/WindowsFileIdentityModels.cs",
+      "sha256": "8bb9e9aa9727f7a583f5462eca9df185887dc7bd5c2b162d8004f73a6fa948c7",
+      "bytes": 1343
+    },
+    {
+      "path": "src/SmartRename.Domain/WorkspaceModels.cs",
+      "sha256": "a360dd41a3f4e3f16cd232d7284771ffc2871576c341a0383debe9538a4030c3",
+      "bytes": 741
+    },
+    {
+      "path": "src/SmartRename.Filesystem/FileSystemPathObservationReader.cs",
+      "sha256": "d619a024ac7da50ea0b716c7ea32cf12a95b322d919ecba47094a9c7452ce756",
+      "bytes": 1907
+    },
+    {
+      "path": "src/SmartRename.Filesystem/ModuleInfo.cs",
+      "sha256": "8f36a13725f07966e496629be285889369b349b5acd68f821982afb5b53ca923",
+      "bytes": 225
+    },
+    {
+      "path": "src/SmartRename.Filesystem/ReadOnlyDiskReconciliationService.cs",
+      "sha256": "e90873f52c2d88cc3a066943895f28866c7f8a63a2687998c3aa5f2c4688fe75",
+      "bytes": 13650
+    },
+    {
+      "path": "src/SmartRename.Filesystem/ReadOnlyExecutionPreflightService.cs",
+      "sha256": "9eb89f203f448ae7e04b0b5e0ea3fa9a1d156a1e422b19baa82744c8cffc0498",
+      "bytes": 13253
+    },
+    {
+      "path": "src/SmartRename.Filesystem/ReadOnlyFileIdentityAuditService.cs",
+      "sha256": "e44a38212fe9e9af3baab2d61669920510a986769273ed4944bb653e9ab98a8a",
+      "bytes": 12798
+    },
+    {
+      "path": "src/SmartRename.Filesystem/ReadOnlyRenameScheduleService.cs",
+      "sha256": "3b3ee3579b5589cc4e0d653b78251300de07aa65fadbb17ad5ccc2601f1cce3a",
+      "bytes": 13906
+    },
+    {
+      "path": "src/SmartRename.Filesystem/SafeFileScanner.cs",
+      "sha256": "9c36a8b126257f68497fc52db20adb044455c8d816b3069973b1be915f4b77d5",
+      "bytes": 5351
+    },
+    {
+      "path": "src/SmartRename.Filesystem/SmartRename.Filesystem.csproj",
+      "sha256": "502ec87811fa372454c11d38e7e96e832a1bdef132065e26aae5042c2fd8be6e",
+      "bytes": 385
+    },
+    {
+      "path": "src/SmartRename.Mapping/CsvTableImportService.cs",
+      "sha256": "e4b7da287096f5cfd4eeb72ddcb853b96868f3eb61cb230c6c991adaba893be1",
+      "bytes": 5620
+    },
+    {
+      "path": "src/SmartRename.Mapping/ExactTableMappingService.cs",
+      "sha256": "84360480d098616f3cf102452f75062994cf8d6a5cf9370a36b0244a3c0343d3",
+      "bytes": 8689
+    },
+    {
+      "path": "src/SmartRename.Mapping/ManualTableMappingService.cs",
+      "sha256": "42c6df6fcb7eec97749633691730852104dc7bd1ed58fafcb53f91887cea07b7",
+      "bytes": 6705
+    },
+    {
+      "path": "src/SmartRename.Mapping/ModuleInfo.cs",
+      "sha256": "2fcfb494515158bb681ed4c901a91e516148a606197861d9f03ec2f8b9e00798",
+      "bytes": 222
+    },
+    {
+      "path": "src/SmartRename.Mapping/SafeCsvMappingReport.cs",
+      "sha256": "0409aeec7d708e5118f4ad1ef3b253e3246044c3e9ee479b8e528dbe8c276846",
+      "bytes": 2435
+    },
+    {
+      "path": "src/SmartRename.Mapping/SafeXlsxMappingReport.cs",
+      "sha256": "5d7d1fd53aaeed5f7e3c7fbcb8e3e08d64a2df67d75f14b8ef52ace28b0e8368",
+      "bytes": 6689
+    },
+    {
+      "path": "src/SmartRename.Mapping/SmartRename.Mapping.csproj",
+      "sha256": "502ec87811fa372454c11d38e7e96e832a1bdef132065e26aae5042c2fd8be6e",
+      "bytes": 385
+    },
+    {
+      "path": "src/SmartRename.Mapping/TableImportDispatcher.cs",
+      "sha256": "6223eec62f0e35a6ef0cc9766a4d72811c5c828e22e97a147380f643fffec9e8",
+      "bytes": 1327
+    },
+    {
+      "path": "src/SmartRename.Mapping/TableMetadataTemplateService.cs",
+      "sha256": "3f9cf839e97f7a5e69a873e83a3666df8319b563e164fcf2b83f5c87de95add7",
+      "bytes": 9333
+    },
+    {
+      "path": "src/SmartRename.Mapping/XlsxTableImportService.cs",
+      "sha256": "62c71710c34363ee27c28c2c5dbd13c00bd332992c4a1f4729302bdb77bde638",
+      "bytes": 13194
+    },
+    {
+      "path": "src/SmartRename.Metadata/IMetadataKeyProvider.cs",
+      "sha256": "9f7465b20083b2b911d69299e87835c45f46ccbb2a620ba26904100e492f54ce",
+      "bytes": 415
+    },
+    {
+      "path": "src/SmartRename.Metadata/MetadataConflictResolver.cs",
+      "sha256": "d32065c8dc117d1797499bcfbc6f665bc839e16ebbb87420751badf1e1a47f70",
+      "bytes": 2597
+    },
+    {
+      "path": "src/SmartRename.Metadata/MetadataFields.cs",
+      "sha256": "223bdc19c9384e2b2abb7125d4b2e86bdfd8582c3092444fd4e63b822b7b7e63",
+      "bytes": 2573
+    },
+    {
+      "path": "src/SmartRename.Metadata/ModuleInfo.cs",
+      "sha256": "b10e1a2c40626b834cf2ec541ea9ab4ade88549856f8f54c2bf4a21a62743a05",
+      "bytes": 207
+    },
+    {
+      "path": "src/SmartRename.Metadata/NormalizedMetadataService.cs",
+      "sha256": "b796a23d1e046a2ea8b9e6cf197fbb9a426c4e1da5e6cb550ace33dfcf68e546",
+      "bytes": 10905
+    },
+    {
+      "path": "src/SmartRename.Metadata/RawMetadataPolicy.cs",
+      "sha256": "335f4a59476159bc5287cfb6d80b5153193cf7d91ed90e580273884f90d6cebe",
+      "bytes": 1868
+    },
+    {
+      "path": "src/SmartRename.Metadata/SmartRename.Metadata.csproj",
+      "sha256": "502ec87811fa372454c11d38e7e96e832a1bdef132065e26aae5042c2fd8be6e",
+      "bytes": 385
+    },
+    {
+      "path": "src/SmartRename.Metadata/ToolProcessRunner.cs",
+      "sha256": "7d15048af27e515985e95b8293edb9fb962ec5508b04b12beb67b20f606f035f",
+      "bytes": 2769
+    },
+    {
+      "path": "src/SmartRename.Metadata.Documents/ModuleInfo.cs",
+      "sha256": "218836ac7f642aac1133af0e4f154ac9e7d00bf61f8600f71732c36ff3c604b1",
+      "bytes": 217
+    },
+    {
+      "path": "src/SmartRename.Metadata.Documents/OfficeMetadataProvider.cs",
+      "sha256": "58908a5b312747fa24e3fb5dd7a1b9c30783258b87ad6b2d01c9e9f98b8a64fb",
+      "bytes": 5857
+    },
+    {
+      "path": "src/SmartRename.Metadata.Documents/SmartRename.Metadata.Documents.csproj",
+      "sha256": "e3f8413cf9f36a9b42668d967be762e5cc7c50bdd11d10cb8d9a10cc85bd2b7f",
+      "bytes": 479
+    },
+    {
+      "path": "src/SmartRename.Metadata.ExifTool/ExifToolMetadataProvider.cs",
+      "sha256": "88c4e029dad3b735017ade208bc3a5e595abcc335fd0332557bc70ec7e971e40",
+      "bytes": 10518
+    },
+    {
+      "path": "src/SmartRename.Metadata.ExifTool/ModuleInfo.cs",
+      "sha256": "00238980722b4b0dc2505ef00abc57abd851fd5c3534cb5176f3f7f1fafe434a",
+      "bytes": 216
+    },
+    {
+      "path": "src/SmartRename.Metadata.ExifTool/SmartRename.Metadata.ExifTool.csproj",
+      "sha256": "e3f8413cf9f36a9b42668d967be762e5cc7c50bdd11d10cb8d9a10cc85bd2b7f",
+      "bytes": 479
+    },
+    {
+      "path": "src/SmartRename.Metadata.Ffprobe/FfprobeMetadataProvider.cs",
+      "sha256": "abf310cb493cb564878188bb48b797a8aa18cc2cd6d68742f2a66e3a4cb7a466",
+      "bytes": 10602
+    },
+    {
+      "path": "src/SmartRename.Metadata.Ffprobe/ModuleInfo.cs",
+      "sha256": "85be9493e86123a4783dd1cc32307b1b6e35835cd28654f07eca1338fb73965f",
+      "bytes": 215
+    },
+    {
+      "path": "src/SmartRename.Metadata.Ffprobe/SmartRename.Metadata.Ffprobe.csproj",
+      "sha256": "e3f8413cf9f36a9b42668d967be762e5cc7c50bdd11d10cb8d9a10cc85bd2b7f",
+      "bytes": 479
+    },
+    {
+      "path": "src/SmartRename.Persistence/ModuleInfo.cs",
+      "sha256": "4087c637c0d69a4869e506e4f9a7d0630a7794f6b3f520dabbb67cf76b68d3ef",
+      "bytes": 226
+    },
+    {
+      "path": "src/SmartRename.Persistence/SmartRename.Persistence.csproj",
+      "sha256": "e0fd3fc5e613632adbbc38f8998b214b159b2eb249eb65b8355e49ff6782ec0b",
+      "bytes": 442
+    },
+    {
+      "path": "src/SmartRename.Persistence/SqliteOperationJournal.cs",
+      "sha256": "551cd5d3b8032eb1ca8b344147090eddff799e98b2bdb8e45fa2d3e968b4e781",
+      "bytes": 19139
+    },
+    {
+      "path": "src/SmartRename.Persistence/SqliteWorkspaceRepository.cs",
+      "sha256": "dab9a8bafc1edc6082dceff0f9c4d236997235f443a2cc8c2561836a3b0c2717",
+      "bytes": 20653
+    },
+    {
+      "path": "src/SmartRename.Rules/DeterministicPreviewService.cs",
+      "sha256": "faf7d4912c4aaa5d0b6f6473625c56ec1f2194bb33b3b1cb634fe7ab487928b6",
+      "bytes": 21182
+    },
+    {
+      "path": "src/SmartRename.Rules/ModuleInfo.cs",
+      "sha256": "37f533ef6e227946dcad13bbf11d759d5799db2c6a82272d99b3ffd276dfd60d",
+      "bytes": 153
+    },
+    {
+      "path": "src/SmartRename.Rules/RuleCompiler.cs",
+      "sha256": "4fd7e2589f8e24ed6df6775d26d25dd5306d763f4f3204d9b93912be4ba0691c",
+      "bytes": 14604
+    },
+    {
+      "path": "src/SmartRename.Rules/SmartRename.Rules.csproj",
+      "sha256": "502ec87811fa372454c11d38e7e96e832a1bdef132065e26aae5042c2fd8be6e",
+      "bytes": 385
+    },
+    {
+      "path": "src/SmartRename.Windows/ModuleInfo.cs",
+      "sha256": "9de0ba34d78a3990cd26d4b73a6fd828e2754df4089a2202979d707f9836b0c1",
+      "bytes": 222
+    },
+    {
+      "path": "src/SmartRename.Windows/Properties/AssemblyInfo.cs",
+      "sha256": "3c9d8a746aa89d6bc4f821323be4872440662f151ff91458c0db8caa1ded18c0",
+      "bytes": 95
+    },
+    {
+      "path": "src/SmartRename.Windows/SmartRename.Windows.csproj",
+      "sha256": "b2c9c5d0c3d8e33751927b67f8242db76587e06bfc131ba747a01b76b0c87d24",
+      "bytes": 1193
+    },
+    {
+      "path": "src/SmartRename.Windows/WindowsHandleBoundRenamePrimitive.cs",
+      "sha256": "b1bced395030c31a2621c99adb8ae63953ee129c9822f45d3cd1b731cf497091",
+      "bytes": 10453
+    },
+    {
+      "path": "src/SmartRename.Windows/WindowsHandleIdentityReader.cs",
+      "sha256": "10c5f0d49692752386699fe9511af40953fb1f7251e57b4be0e8cf12726df21b",
+      "bytes": 7664
+    },
+    {
+      "path": "src/SmartRename.Windows/WindowsIdentityCapturingScanner.cs",
+      "sha256": "4d8941bdb387446aea73e8591a818586dd6b6073c689dad91f788ad7d656a3d1",
+      "bytes": 3282
+    },
+    {
+      "path": "src/SmartRename.Windows/WindowsWorkspaceComposition.cs",
+      "sha256": "bdae41e7db624dcedc728b6af69e7a27e14522028219420a1138e55b74aae31d",
+      "bytes": 3218
+    },
+    {
+      "path": "testdata/filesystem-scenarios/README.md",
+      "sha256": "03698c7162cb766f56501cbaa0be2168a77ee3bafbc2823d6f9717f86f96ff88",
+      "bytes": 72
+    },
+    {
+      "path": "testdata/manifest.json",
+      "sha256": "e48d2fa35eaf53ddef839e8c42549275dc19e959a2caff81d04bbe2dd374cb08",
+      "bytes": 181
+    },
+    {
+      "path": "testdata/mappings/README.md",
+      "sha256": "03698c7162cb766f56501cbaa0be2168a77ee3bafbc2823d6f9717f86f96ff88",
+      "bytes": 72
+    },
+    {
+      "path": "testdata/metadata-fixtures/README.md",
+      "sha256": "03698c7162cb766f56501cbaa0be2168a77ee3bafbc2823d6f9717f86f96ff88",
+      "bytes": 72
+    },
+    {
+      "path": "tests/SmartRename.Benchmarks/README.md",
+      "sha256": "03698c7162cb766f56501cbaa0be2168a77ee3bafbc2823d6f9717f86f96ff88",
+      "bytes": 72
+    },
+    {
+      "path": "tests/SmartRename.ContractTests/ContractShapeTests.cs",
+      "sha256": "4c2243cf0bcd180dbb543b7f56616ff7a7abb2c7b35d95b629137a08818b2706",
+      "bytes": 1165
+    },
+    {
+      "path": "tests/SmartRename.ContractTests/DependencyPolicyTests.cs",
+      "sha256": "e21a0a3299d991277456df0141fceb9a2b415a68593ed8a9e508f33f17363ba3",
+      "bytes": 1847
+    },
+    {
+      "path": "tests/SmartRename.ContractTests/M0InterfaceSafetyTests.cs",
+      "sha256": "c0dd3c02a5b449ca1d0003fa40664fc52739163097d6a639b96edeb5918e79c6",
+      "bytes": 2047
+    },
+    {
+      "path": "tests/SmartRename.ContractTests/SmartRename.ContractTests.csproj",
+      "sha256": "8101e21aba054f0eb2dadb03b384845f170382484b9a5c7a82b150324e9396d4",
+      "bytes": 703
+    },
+    {
+      "path": "tests/SmartRename.IntegrationTests/README.md",
+      "sha256": "03698c7162cb766f56501cbaa0be2168a77ee3bafbc2823d6f9717f86f96ff88",
+      "bytes": 72
+    },
+    {
+      "path": "tests/SmartRename.RecoveryTests/README.md",
+      "sha256": "03698c7162cb766f56501cbaa0be2168a77ee3bafbc2823d6f9717f86f96ff88",
+      "bytes": 72
+    },
+    {
+      "path": "tests/SmartRename.UITests/README.md",
+      "sha256": "03698c7162cb766f56501cbaa0be2168a77ee3bafbc2823d6f9717f86f96ff88",
+      "bytes": 72
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/DomainRoundTripTests.cs",
+      "sha256": "ffe3c49ad7535f79f98ab0d1a40d4e7e92e0f80b86d6125055e49220605b8788",
+      "bytes": 1658
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/ErrorTaxonomyTests.cs",
+      "sha256": "db4df188f3501c537f26c8230930f01aab263f132b9c3bd9d2b01e6306670c14",
+      "bytes": 1108
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M0ContractEdgeCaseTests.cs",
+      "sha256": "ad46d2d3cc922229c072580e6154a056d7a0cc6709398f6992924dcafb093907",
+      "bytes": 3594
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M1FileScannerTests.cs",
+      "sha256": "33ce18c1c182b39e4ffd0382eb5713c887f2c9cf01c0c29f76f3f7930ba1fc99",
+      "bytes": 4009
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M1WorkspacePersistenceTests.cs",
+      "sha256": "5217ea3569d583334efdf8d15abd2b97724dc75344af65fc9d3fb68b434f0103",
+      "bytes": 5751
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M1WorkspaceUiServiceTests.cs",
+      "sha256": "269001a2316ad85ef5ee98c5324ada663c4fd2f24543153ce97a6eebe11011c6",
+      "bytes": 6925
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M2AdvancedRulesTests.cs",
+      "sha256": "b60222b05fd573e1623c44406a0a5fca92b63eb785f537f2d77e82a07a53708d",
+      "bytes": 6276
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M2RulesPreviewTests.cs",
+      "sha256": "45bcf9f0f5a9710babbd30c26d38e3e57c925952b1277b69849ba800486d8a32",
+      "bytes": 10398
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M3MetadataTemplateBuilderTests.cs",
+      "sha256": "f002d764066d0d5b304badd9caa2eb515fde60fb4306f018397f574d0c201ece",
+      "bytes": 6207
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M3MetadataTests.cs",
+      "sha256": "af3eff17373943ef76b9cf2e633ebd8dfe25fe8b145a6dd17f92ecd7d04e84f6",
+      "bytes": 9233
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M3RawMetadataConflictTests.cs",
+      "sha256": "ddae71eae2caead6e3316c97650138a5a675942cb58ffac803cc7b01449f5ea2",
+      "bytes": 6034
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M4ExtendedMappingTests.cs",
+      "sha256": "e8696ba1d2b20d467139316bb3702eca5c49f48deee7e761230fb0816a972d60",
+      "bytes": 8451
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M4FormulaSafetyTests.cs",
+      "sha256": "1783c14fa825f38c17055c85bf2724e83f43f4b2aecdefa97cc7e23c8b4a746d",
+      "bytes": 5066
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M4SafetyHardeningTests.cs",
+      "sha256": "b464bd2b1ce47d67726725763e82e9e2da8eeac2cb662ff0831b8bde349b6f99",
+      "bytes": 3872
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M4TableMappingTests.cs",
+      "sha256": "027a02be0ecc1d2934bf02d4929dd1b2a7f28d44a1fd10b56a85b2b235dce3d3",
+      "bytes": 7261
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M5DiskReconciliationTests.cs",
+      "sha256": "220677a42fe9e3b74b8402091417d7dc2e84c6a5b8e5daeec4c37d68412a0e9b",
+      "bytes": 13788
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M5DurableReplayTests.cs",
+      "sha256": "4ed63a98415faa9fcd07030aca00d0a8a31bf8be9b320626266c553ea24ca5e7",
+      "bytes": 8060
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M5FileIdentityAuditTests.cs",
+      "sha256": "997f392971d94fec2c7a382abf0fda84c672f720d5e7c75b30c1c0c272e76f6f",
+      "bytes": 13675
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M5HandleRenamePrimitiveTests.cs",
+      "sha256": "ffc62dc6a4b141dc41d98eadd9f45b35cebda5a0e4cf06b846af46e2fab41564",
+      "bytes": 7433
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M5OperationJournalTests.cs",
+      "sha256": "8b5717d39ec1ca510bfffce91bbec83f7a56d988fc8815d1ed67771644c1b6a8",
+      "bytes": 6796
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M5ReadOnlyPreflightTests.cs",
+      "sha256": "1e03bc5f478db54c5824333ca0fdb3fc3f4d34a3ae2d61efbd8a1a2ea741a8c1",
+      "bytes": 8744
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M5ReadOnlyRenameScheduleTests.cs",
+      "sha256": "115f963c73ea00583565553791b380def71020f1bd91a2be791ec479f36639bc",
+      "bytes": 9557
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M5ReadOnlyReviewTests.cs",
+      "sha256": "c9af0ffe1660c73dd652237a06e7b9a579ef00eedef55a737a0fba349470dd0e",
+      "bytes": 11615
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M5ScanIdentityTests.cs",
+      "sha256": "fe235513f4fa1179263367692a6c6e95c795b41500de9c3d07bd29ed725a222b",
+      "bytes": 6300
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/SmartRename.UnitTests.csproj",
+      "sha256": "5ad744ac1e0cade2450ec03084623c5319d1609941cecfd25755fd968137de5a",
+      "bytes": 1603
+    }
+  ]
+}

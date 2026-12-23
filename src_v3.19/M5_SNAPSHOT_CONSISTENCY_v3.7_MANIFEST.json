@@ -1,0 +1,19 @@
+{
+  "candidate": "v3.7",
+  "status": "SOURCE_CANDIDATE_NOT_WINDOWS_BUILT",
+  "base": "v3.6",
+  "changes": [
+    "Content-bound WorkspaceSnapshot SHA-256 index fingerprint",
+    "2 xUnit regression tests (not executed)",
+    "Python static regression guard + 4 mutation tests",
+    "Windows CI and verification gate updated",
+    "Documentation, Windows smoke checklist"
+  ],
+  "unverified": [
+    "dotnet restore/build",
+    "xUnit C#",
+    "Windows WPF/Win32",
+    "Safe Batch Execution and Undo"
+  ],
+  "no_user_file_mutation": true
+}

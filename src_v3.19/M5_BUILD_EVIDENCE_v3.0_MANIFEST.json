@@ -1,0 +1,21 @@
+{
+  "sourceCandidate": "v3.0-build-evidence",
+  "windowsDotnetBuild": "NOT_RUN",
+  "windowsWpfSmoke": "NOT_RUN",
+  "fileMutationEnabled": false,
+  "changedFiles": {
+    "AGENTS.md": "ebf622b81937b18939ed0baf87f32df48423766f517527203e4dab07c79f6a3c",
+    "README.md": "d7a48f0ce9ff4c0d1a744b4ca62c1431504a5ef6c3f8d533e61d7cc28e08c961",
+    ".github/workflows/ci-windows.yml": "3bd074a214e0d053629b7ab402e2858c8410e6870297b98fcc629b50fade2a15",
+    "build/scripts/verify-current-windows.ps1": "e1fa9c750952040e1dd4952acc5d9d01b075f0ee445df354153176b35696ac89",
+    "build/scripts/verify_trx_results.py": "958074be4832477dd620e2d33b00ffd1921cd28247d99fe37594e3983fcab016",
+    "build/scripts/test_verify_trx_results.py": "1ffabc6c6f497d2e3320e76ac11c6cc18eda1c589db0ee8abdd4fa2bc7904bc4",
+    "build/scripts/verify_v30_build_evidence.py": "f234cc47dfb1491548bf174803f247126d8e304de742e81ed8850a5d9ccc19e8",
+    "build/scripts/verify_m5_physical_staging_candidates.py": "4c33cd96253acd1abbf14bddf5cb49de4296f67febf867f911e659b26609304c",
+    "docs/architecture/adr/ADR-036-strict-windows-build-test-evidence.md": "9c4f35b76c545e3a66ebe91f841dbf1efe98d96e6a3b9b6616f3471a59305c15",
+    "docs/testing/m0-m5-windows-build-evidence-v3.0.md": "fefc4fd9b091a8aed06d6a895b346613ea4cd813bcd1ba84b07bc22f36afde3d",
+    "docs/work-tracking/build-evidence-v3.0-progress.md": "61f068ce42e02cc9ce16f5d07f615f17df259d831e26d19954d08143cf53e6fd",
+    "docs/work-tracking/current-work.md": "63891513bf1c3bf94b6126d5fcf913b9ce5b5f87fb24871a12f162a52028403d",
+    "docs/work-tracking/work-debt.md": "6c01bfb5e8d5ce71a63cfeab92003f6fba76def3c80571a8114fc4568d36de61"
+  }
+}

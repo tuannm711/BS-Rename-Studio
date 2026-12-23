@@ -1,0 +1,131 @@
+name: Windows CI — M0–M5 v3.19 Staging Candidate Disk Reconciliation
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  foundation:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify static policy, restore, build, and both test suites
+        shell: pwsh
+        run: ./build/scripts/verify-current-windows.ps1
+      - name: Upload M0–M5 verification evidence (including TRX)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smart-rename-verification-logs
+          path: |
+            build/verification/M0-M5/**
+            tests/**/TestResults/**/*.trx
+          if-no-files-found: warn
+
+  # Independent reference test ONLY; it does not grant C# / Windows acceptance.
+  sandbox-reference-model:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run M5 read-only rehearsal reference model
+        run: |
+          python build/scripts/verify_v315_rehearsal.py
+          python build/scripts/verify_v316_undo_rehearsal.py
+          python build/scripts/verify_v317_interrupted_undo.py
+          python build/scripts/verify_v318_prefix_disk_checkpoint.py
+          python build/scripts/verify_v319_staging_disk_reconciliation.py
+          python build/scripts/check_schedule_model.py
+          python -m unittest discover -s build/scripts -p test_m5_readonly_rehearsal_model.py -v
+          python -m unittest discover -s build/scripts -p test_m5_readonly_undo_model.py -v
+          python -m unittest discover -s build/scripts -p test_m5_interrupted_undo_model.py -v
+          python -m unittest discover -s build/scripts -p test_verify_v317_interrupted_undo.py -v
+          python -m unittest discover -s build/scripts -p test_m5_prefix_disk_checkpoint_model.py -v
+          python -m unittest discover -s build/scripts -p test_verify_v318_prefix_disk_checkpoint.py -v
+          python -m unittest discover -s build/scripts -p test_verify_v319_staging_disk_reconciliation.py -v
+          python -m unittest discover -s build/scripts -p test_m5_staging_disk_sandbox.py -v
+      - name: Run isolated M5 crash-window model
+        run: |
+          mkdir -p build/verification/M0-M5
+          python build/scripts/m5_fault_injection_sandbox.py 2>&1 | tee build/verification/M0-M5/v2.9-fault-injection.log
+      - name: Upload sandbox reference-model log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smart-rename-m5-reference-log
+          path: build/verification/M0-M5/v2.9-fault-injection.log
+          if-no-files-found: warn
+
+  # Runs independently of the .NET SDK gate, validating that the evidence
+  # parser fails closed on empty, missing, failed or forged test results.
+  evidence-parser-selftests:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify Workspace snapshot binding and mutation tests
+        run: |
+          python build/scripts/verify_v37_snapshot_binding.py
+          python -m unittest discover -s build/scripts -p test_verify_v37_snapshot_binding.py -v
+      - name: Verify canonical multi-root snapshot order (SQLite + source guard)
+        run: |
+          python build/scripts/verify_v38_deterministic_index.py
+          python -m unittest discover -s build/scripts -p test_verify_v38_deterministic_index.py -v
+      - name: Verify atomic Workspace index (real SQLite WAL + guard mutation tests)
+        run: |
+          python build/scripts/verify_v39_atomic_snapshot.py
+          python -m unittest discover -s build/scripts -p test_verify_v39_atomic_snapshot.py -v
+      - name: Verify Windows destination collisions independent of table key case mode
+        run: python build/scripts/verify_v312_mapping_target_collision.py
+      - name: Verify M2/M5 Unicode destination collision parity with M4
+        run: python build/scripts/verify_v313_preview_unicode_collision.py
+      - name: Verify Unicode moving-source alias safety (reference policy and guards)
+        run: python build/scripts/verify_v314_unicode_source_alias.py
+      - name: Verify Workspace root changes fail closed (SQLite + source guard)
+        run: python build/scripts/verify_v310_workspace_root_guard.py
+      - name: Verify strict TRX evidence gate
+        run: python -m unittest discover -s build/scripts -p test_verify_trx_results.py -v
+      - name: Validate offline evidence package fail-closed behavior
+        run: python -m unittest discover -s build/scripts -p test_package_windows_evidence.py -v
+      - name: Verify build-to-package source fingerprint integrity
+        run: python -m unittest discover -s build/scripts -p test_source_fingerprint.py -v
+      - name: Verify Windows rename boundary regression suite
+        run: |
+          python build/scripts/verify_v31_native_boundary.py
+          python -m unittest discover -s build/scripts -p test_verify_v31_native_boundary.py -v
+      - name: Verify filename normalization parity and mutation tests
+        run: |
+          python build/scripts/verify_v32_filename_parity.py
+          python -m unittest discover -s build/scripts -p test_verify_v32_filename_parity.py -v
+
+  identity-namespace-source-policy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check local File ID observation policy and source mutations
+        run: |
+          python build/scripts/verify_v33_identity_path_boundary.py
+          python -m unittest discover -s build/scripts -p test_verify_v33_identity_path_boundary.py -v

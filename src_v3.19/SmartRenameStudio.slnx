@@ -1,0 +1,17 @@
+<Solution>
+  <Project Path="src/SmartRename.Domain/SmartRename.Domain.csproj" />
+  <Project Path="src/SmartRename.Application/SmartRename.Application.csproj" />
+  <Project Path="src/SmartRename.Rules/SmartRename.Rules.csproj" />
+  <Project Path="src/SmartRename.Metadata/SmartRename.Metadata.csproj" />
+  <Project Path="src/SmartRename.Metadata.ExifTool/SmartRename.Metadata.ExifTool.csproj" />
+  <Project Path="src/SmartRename.Metadata.Ffprobe/SmartRename.Metadata.Ffprobe.csproj" />
+  <Project Path="src/SmartRename.Metadata.Documents/SmartRename.Metadata.Documents.csproj" />
+  <Project Path="src/SmartRename.Mapping/SmartRename.Mapping.csproj" />
+  <Project Path="src/SmartRename.Filesystem/SmartRename.Filesystem.csproj" />
+  <Project Path="src/SmartRename.Persistence/SmartRename.Persistence.csproj" />
+  <Project Path="src/SmartRename.Windows/SmartRename.Windows.csproj" />
+  <Project Path="src/SmartRename.Cli/SmartRename.Cli.csproj" />
+  <Project Path="src/SmartRename.Desktop/SmartRename.Desktop.csproj" />
+  <Project Path="tests/SmartRename.UnitTests/SmartRename.UnitTests.csproj" />
+  <Project Path="tests/SmartRename.ContractTests/SmartRename.ContractTests.csproj" />
+</Solution>

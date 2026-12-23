@@ -1,0 +1,300 @@
+<Window x:Class="SmartRename.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Smart Rename Studio — M5 Read-only Plan Review Candidate" Width="1300" Height="800"
+        MinWidth="1030" MinHeight="630" Loaded="Window_Loaded"
+        AllowDrop="True" Drop="Window_Drop" DragOver="Window_DragOver">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Primary" Color="#1758A9"/>
+        <Style TargetType="Button">
+            <Setter Property="Margin" Value="0,0,7,0"/>
+            <Setter Property="Padding" Value="11,7"/>
+            <Setter Property="MinHeight" Value="31"/>
+        </Style>
+    </Window.Resources>
+    <DockPanel Background="#F4F7FB">
+        <Border DockPanel.Dock="Top" Padding="20,13" Background="#173D69">
+            <StackPanel>
+                <TextBlock Text="Smart Rename Studio" FontSize="21" FontWeight="SemiBold" Foreground="White"/>
+                <TextBlock Text="M5 v1.9 • Read-only operation review and acknowledgement • No execution"
+                           Foreground="#D9EAF9" FontSize="12" Margin="0,4,0,0" />
+            </StackPanel>
+        </Border>
+        <Border DockPanel.Dock="Bottom" Background="#EBF1F8" Padding="15,10">
+            <TextBlock Text="{Binding StatusMessage}" Foreground="#264462" TextWrapping="Wrap"/>
+        </Border>
+        <StackPanel DockPanel.Dock="Top" Margin="16,14,16,0">
+            <WrapPanel VerticalAlignment="Center">
+                <Button Content="＋ Add folder" Click="AddFolder_Click" IsEnabled="{Binding CanStart}" />
+                <Button Content="＋ Add files" Click="AddFiles_Click" IsEnabled="{Binding CanStart}" />
+                <Button Content="↻ Rescan" Click="Rescan_Click" IsEnabled="{Binding CanFilter}" />
+                <Button Content="Cancel scan" Click="Cancel_Click" IsEnabled="{Binding CanCancel}" />
+                <Button Content="Review proposed changes" Click="Review_Click" IsEnabled="{Binding CanReview}"
+                        ToolTip="Re-checks the preview and filesystem; records acknowledgement only. Does NOT rename files."/>
+                <CheckBox Content="Include subfolders" VerticalAlignment="Center" IsChecked="{Binding Recursive}" Margin="12,0,20,0" />
+                <TextBlock Text="Saved Workspace" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox x:Name="WorkspaceCombo" Width="240" Height="32"
+                          ItemsSource="{Binding Workspaces}" IsEnabled="{Binding CanStart}" SelectedItem="{Binding SelectedWorkspace, Mode=TwoWay}"
+                          DisplayMemberPath="Name" SelectionChanged="WorkspaceCombo_SelectionChanged" />
+            </WrapPanel>
+            <TextBlock Text="Drag files/folders into this window, or use Add. No files are renamed, deleted or moved in this candidate."
+                       Foreground="#566A80" Margin="0,8,0,12" FontSize="12" />
+        </StackPanel>
+        <Grid Margin="16,0,16,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*" MinWidth="530" />
+                <ColumnDefinition Width="9"/>
+                <ColumnDefinition Width="2*" MinWidth="280" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" BorderBrush="#D9E2EC" BorderThickness="1" CornerRadius="6" Background="White">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Background="#EDF3FA" Padding="12">
+                        <StackPanel>
+                            <TextBlock Text="Workspace File Index" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock Text="Indexed snapshot • quick replace preview available" FontSize="11" Foreground="#627389" Margin="0,3,0,8"/>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Filter" Click="Filter_Click" IsEnabled="{Binding CanFilter}" Margin="8,0,0,0" />
+                                <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Exact-case text contained in relative file path" IsEnabled="{Binding CanFilter}" MinHeight="31" Padding="8,5"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border DockPanel.Dock="Bottom" Padding="10" Background="#F7FAFD">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="◀ Previous" Click="Previous_Click" IsEnabled="{Binding CanBack}" />
+                                <Button Content="Next ▶" Click="Next_Click" IsEnabled="{Binding CanNext}" Margin="0" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding PageStatus}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                        </DockPanel>
+                    </Border>
+                    <DataGrid ItemsSource="{Binding Files}" AutoGenerateColumns="False" IsReadOnly="True"
+                              CanUserAddRows="False" CanUserDeleteRows="False"
+                              SelectionMode="Single" SelectedItem="{Binding SelectedFile, Mode=TwoWay}" GridLinesVisibility="Horizontal"
+                              EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                              ScrollViewer.CanContentScroll="True" HeadersVisibility="Column" RowHeight="29">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Current filename" Binding="{Binding Name}" Width="2*" />
+                            <DataGridTextColumn Header="Preview target" Binding="{Binding PreviewName}" Width="2*" />
+                            <DataGridTextColumn Header="Relative path" Binding="{Binding RelativePath}" Width="2*" />
+                            <DataGridTextColumn Header="Type" Binding="{Binding Kind}" Width="100" />
+                            <DataGridTextColumn Header="Size" Binding="{Binding Size}" Width="105" />
+                            <DataGridTextColumn Header="Modified" Binding="{Binding LastModified}" Width="132" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeDirection="Columns" Background="Transparent" />
+            <Border Grid.Column="2" BorderBrush="#D9E2EC" BorderThickness="1" Background="White" CornerRadius="6">
+                <TabControl x:Name="MainTabs" TabStripPlacement="Left" FontSize="12">
+                    <TabItem Header="Quick Rename">
+                        <StackPanel Margin="14">
+                            <TextBlock Text="Quick Rename" FontSize="17" FontWeight="SemiBold" />
+                            <TextBlock Text="Read-only preview: find and replace in the filename stem. Extension is preserved." TextWrapping="Wrap" Margin="0,10,0,10"/>
+                            <TextBlock Text="Find" Margin="0,8,0,4"/>
+                            <TextBox Text="{Binding QuickFind, UpdateSourceTrigger=PropertyChanged}" MinHeight="30" Padding="7,5"/>
+                            <TextBlock Text="Replace with" Margin="0,10,0,4"/>
+                            <TextBox Text="{Binding QuickReplace, UpdateSourceTrigger=PropertyChanged}" MinHeight="30" Padding="7,5"/>
+                            <Button Content="Preview (read-only)" Margin="0,15,0,0" Click="PreviewQuick_Click" IsEnabled="{Binding CanPreview}"/>
+                            <TextBlock Text="No rename, copy, move or delete action is available. Batch preview is limited to 10,000 entries in this candidate." TextWrapping="Wrap" Foreground="#627389" Margin="0,12,0,0"/>
+                        </StackPanel>
+                    </TabItem>
+                    <TabItem x:Name="AdvancedRenameTab" Header="Advanced Rename">
+                        <DockPanel Margin="10">
+                            <StackPanel DockPanel.Dock="Top">
+                                <TextBlock Text="Advanced pipeline" FontSize="16" FontWeight="SemiBold" />
+                                <TextBlock Text="Order matters. Select a rule and edit its settings; rule changes clear older previews."
+                                           TextWrapping="Wrap" Foreground="#52637B" Margin="0,5,0,10" />
+                                <WrapPanel Margin="0,0,0,6">
+                                    <Button Content="＋ Add" Click="AdvancedAdd_Click"/>
+                                    <Button Content="Duplicate" Click="AdvancedDuplicate_Click"/>
+                                    <Button Content="Remove" Click="AdvancedRemove_Click"/>
+                                </WrapPanel>
+                                <WrapPanel Margin="0,0,0,6">
+                                    <Button Content="↑ Move up" Click="AdvancedUp_Click" />
+                                    <Button Content="↓ Move down" Click="AdvancedDown_Click" />
+                                    <Button Content="Preview pipeline" Click="PreviewAdvanced_Click"
+                                            IsEnabled="{Binding CanPreview}" />
+                                </WrapPanel>
+                            </StackPanel>
+                            <Border DockPanel.Dock="Bottom" BorderBrush="#DAE3F0" BorderThickness="1,1,1,0" Padding="7" MaxHeight="205">
+                                <StackPanel>
+                                    <TextBlock Text="Selected file — rule-by-rule trace" FontWeight="SemiBold" />
+                                    <ListBox ItemsSource="{Binding SelectedTrace}" Margin="0,5,0,0"
+                                             FontSize="11" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+                                </StackPanel>
+                            </Border>
+                            <ListBox ItemsSource="{Binding AdvancedRules}" SelectedItem="{Binding SelectedRule, Mode=TwoWay}"
+                                     BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="#D5DEEA" BorderThickness="1" CornerRadius="5" Padding="9" Margin="0,0,0,7">
+                                            <StackPanel>
+                                                <DockPanel>
+                                                    <CheckBox Content="Enabled" IsChecked="{Binding Enabled, Mode=TwoWay}" DockPanel.Dock="Right" />
+                                                    <ComboBox ItemsSource="{Binding DataContext.AdvancedRuleTypes, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                              SelectedItem="{Binding Type, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MinWidth="140"/>
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Guidance}" TextWrapping="Wrap" FontSize="11"
+                                                           Foreground="#52637B" Margin="0,6,0,5"/>
+                                                <TextBox Text="{Binding First, UpdateSourceTrigger=PropertyChanged}" ToolTip="Parameter A" Margin="0,0,0,5"/>
+                                                <TextBox Text="{Binding Second, UpdateSourceTrigger=PropertyChanged}" ToolTip="Parameter B" Margin="0,0,0,5"/>
+                                                <TextBox Text="{Binding Third, UpdateSourceTrigger=PropertyChanged}" ToolTip="Parameter C — used for sequence width" Margin="0,0,0,5"/>
+                                                <TextBlock Text="Apply to" FontSize="11" Foreground="#52637B" />
+                                                <ComboBox ItemsSource="{Binding DataContext.ScopeOptions, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                          SelectedItem="{Binding Scope, Mode=TwoWay}" Margin="0,3,0,6"/>
+                                                <TextBlock Text="Optional condition: field / operator / comparison value" FontSize="11"
+                                                           TextWrapping="Wrap" Foreground="#52637B"/>
+                                                <TextBox Text="{Binding ConditionField, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,5"
+                                                         ToolTip="Empty means always; otherwise File.Extension, File.Name, File.SizeBytes, Exif.DateTaken, etc."/>
+                                                <ComboBox ItemsSource="{Binding DataContext.ConditionOperators, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                          SelectedItem="{Binding ConditionOperator, Mode=TwoWay}" Margin="0,0,0,5"/>
+                                                <TextBox Text="{Binding ConditionValue, UpdateSourceTrigger=PropertyChanged}" ToolTip="Condition value" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </TabItem>
+                    <TabItem Header="Metadata Explorer">
+                        <DockPanel Margin="12">
+                            <StackPanel DockPanel.Dock="Top">
+                                <TextBlock Text="Inspect metadata of selected file" FontWeight="SemiBold" FontSize="15"/>
+                                <TextBlock Text="Choose a file on the left, then inspect its normalized fields. Reader only; no file writes." TextWrapping="Wrap" Margin="0,5,0,9" Foreground="#576C83"/>
+                                <WrapPanel>
+                                    <Button Content="Read metadata" Click="InspectMetadata_Click" IsEnabled="{Binding CanFilter}" />
+                                    <CheckBox Content="Allow GPS fields (private)" VerticalAlignment="Center" Margin="10,0,0,0" IsChecked="{Binding PermitGps}" />
+                                    <CheckBox Content="Load raw tag inventory" VerticalAlignment="Center" Margin="10,0,0,0" IsChecked="{Binding ShowRawInventory}" IsEnabled="{Binding PermitGps}" />
+                                </WrapPanel>
+                                <TextBlock Text="Search key, value or source tag" Foreground="#536985" Margin="0,10,0,4"/>
+                                <TextBox Text="{Binding MetadataSearch, UpdateSourceTrigger=PropertyChanged}" MinHeight="30" Padding="6,4"/>
+                                <TextBlock Text="Field state" Foreground="#536985" Margin="0,8,0,4"/>
+                                <ComboBox ItemsSource="{Binding MetadataStates}" SelectedItem="{Binding MetadataStateFilter, Mode=TwoWay}" MinHeight="30"/>
+                                <TextBlock Text="Raw inventory can include GPS or other private properties and requires explicit GPS consent. Without consent only requested canonical fields are read. Raw inventory is limited/truncated for safe display and never saved to Workspace."
+                                           Foreground="#536985" TextWrapping="Wrap" Margin="0,8,0,10" FontSize="11"/>
+                            </StackPanel>
+                            <DataGrid ItemsSource="{Binding MetadataRows}" AutoGenerateColumns="False" IsReadOnly="True"
+                                      CanUserAddRows="False" CanUserDeleteRows="False" EnableRowVirtualization="True">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Canonical field" Binding="{Binding Key}" Width="155"/>
+                                    <DataGridTextColumn Header="Normalized value" Binding="{Binding Value}" Width="*"/>
+                                    <DataGridTextColumn Header="State" Binding="{Binding State}" Width="90"/>
+                                    <DataGridTextColumn Header="Provider" Binding="{Binding Source}" Width="85"/>
+                                    <DataGridTextColumn Header="Source tag" Binding="{Binding RawTag}" Width="125"/>
+                                    <DataGridTextColumn Header="Raw value" Binding="{Binding RawValue}" Width="110"/>
+                                    <DataGridTextColumn Header="Timezone" Binding="{Binding Timezone}" Width="112"/>
+                                    <DataGridTextColumn Header="Conflicts / warnings" Binding="{Binding Warning}" Width="180"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </TabItem>
+                    <TabItem Header="Metadata Rule Builder">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="14">
+                                <TextBlock Text="Metadata Rule Builder" FontWeight="SemiBold" FontSize="16"/>
+                                <TextBlock Text="Compose a filename stem from registered metadata. Original extension is preserved."
+                                           Margin="0,6,0,10" Foreground="#52637B" TextWrapping="Wrap"/>
+                                <TextBlock Text="Examples" FontWeight="SemiBold"/>
+                                <WrapPanel Margin="0,5,0,12">
+                                    <Button Content="Photo" Click="BuilderPhoto_Click"/>
+                                    <Button Content="Audio" Click="BuilderAudio_Click"/>
+                                    <Button Content="Office" Click="BuilderDocument_Click"/>
+                                </WrapPanel>
+                                <TextBlock Text="Select metadata field"/>
+                                <ComboBox ItemsSource="{Binding BuilderFields}" SelectedItem="{Binding BuilderSelectedKey, Mode=TwoWay}"
+                                          IsEditable="False" IsTextSearchEnabled="True" MinHeight="31" Margin="0,4,0,9"/>
+                                <TextBlock Text="Optional format (e.g. yyyyMMdd, 00; blank means original value)" TextWrapping="Wrap"/>
+                                <TextBox Text="{Binding BuilderTokenFormat, UpdateSourceTrigger=PropertyChanged}" MinHeight="30" Padding="6,4" Margin="0,4,0,9"/>
+                                <TextBlock Text="Fallback field when metadata is absent" TextWrapping="Wrap"/>
+                                <ComboBox ItemsSource="{Binding BuilderFallbackFields}" SelectedItem="{Binding BuilderFallbackKey, Mode=TwoWay}"
+                                          IsTextSearchEnabled="True" MinHeight="31" Margin="0,4,0,9"/>
+                                <TextBlock Text="Fallback format (optional)"/>
+                                <TextBox Text="{Binding BuilderFallbackFormat, UpdateSourceTrigger=PropertyChanged}" MinHeight="30" Padding="6,4" Margin="0,4,0,9"/>
+                                <Button Content="＋ Insert selected token" Click="BuilderInsertToken_Click"/>
+                                <TextBlock Text="Filename template" FontWeight="SemiBold" Margin="0,14,0,5"/>
+                                <TextBox Text="{Binding BuilderTemplate, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True"
+                                         TextWrapping="Wrap" MinHeight="90" MaxHeight="190" Padding="8" VerticalScrollBarVisibility="Auto"/>
+                                <TextBlock Text="Example: {Exif.DateTaken:yyyyMMdd|File.ModifiedUtc:yyyyMMdd}_{Counter:000}"
+                                           TextWrapping="Wrap" Foreground="#52637B" Margin="0,8,0,10"/>
+                                <WrapPanel>
+                                    <Button Content="Validate" Click="BuilderValidate_Click"/>
+                                    <Button Content="Preview" Click="BuilderPreview_Click" IsEnabled="{Binding CanPreview}"/>
+                                    <Button Content="Add to Advanced" Click="BuilderAddRule_Click"/>
+                                </WrapPanel>
+                                <Border Background="#EBF1F8" Padding="10" Margin="0,12,0,0" CornerRadius="5">
+                                    <TextBlock Text="{Binding BuilderStatus}" TextWrapping="Wrap"/>
+                                </Border>
+                                <TextBlock Text="File metadata is read-only; GPS tokens cannot be used in rename preview. File/disk conflicts are not checked by this prototype."
+                                           FontSize="11" Foreground="#52637B" Margin="0,12,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                    <TabItem Header="Excel/CSV Mapping">
+                        <DockPanel Margin="12">
+                            <StackPanel DockPanel.Dock="Top">
+                                <TextBlock Text="Excel / CSV Mapping" FontSize="16" FontWeight="SemiBold"/>
+                                <TextBlock Text="Import a CSV/XLSX source. Exact key matching only; no file operations."
+                                           TextWrapping="Wrap" Foreground="#52637B" Margin="0,5,0,10"/>
+                                <TextBlock Text="CSV separator (comma or semicolon)"/>
+                                <TextBox Text="{Binding MappingCsvDelimiter, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,6"/>
+                                <TextBlock Text="CSV encoding (UTF-8 or Windows encoding name)" TextWrapping="Wrap"/>
+                                <TextBox Text="{Binding MappingEncoding, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,6"/>
+                                <TextBlock Text="Excel sheet (choose from workbook, CSV needs none)"/>
+                                <ComboBox ItemsSource="{Binding MappingSheets}" IsEditable="True"
+                                          Text="{Binding MappingSheetName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          Margin="0,3,0,8"/>
+                                <Button Content="1. Browse CSV / XLSX" Click="MappingImport_Click" IsEnabled="{Binding CanStart}"/>
+                                <TextBlock Text="{Binding MappingSourcePath}" TextWrapping="Wrap" Margin="0,4,0,4"/>
+                                <CheckBox IsChecked="{Binding MappingAllowCachedFormulaValues, Mode=TwoWay}" Margin="0,4,0,8">
+                                    <TextBlock Text="Allow cached Excel formula values (may be stale; no calculation)" TextWrapping="Wrap"/>
+                                </CheckBox>
+                                <Button Content="2. Import selected sheet" Click="MappingImportSelected_Click" IsEnabled="{Binding CanStart}"/>
+                                <TextBlock Text="{Binding ImportedTableName}" TextWrapping="Wrap" Margin="0,8,0,10"/>
+                                <TextBlock Text="Match type"/>
+                                <ComboBox ItemsSource="{Binding MappingModes}" SelectedItem="{Binding MappingMode, Mode=TwoWay}" Margin="0,3,0,8"/>
+                                <TextBlock Text="Source key column"/>
+                                <ComboBox ItemsSource="{Binding MappingColumns}" SelectedItem="{Binding MappingKeyColumn, Mode=TwoWay}" Margin="0,3,0,8"/>
+                                <TextBlock Text="New filename column"/>
+                                <ComboBox ItemsSource="{Binding MappingColumns}" SelectedItem="{Binding MappingTargetColumn, Mode=TwoWay}" Margin="0,3,0,8"/>
+                                <TextBlock Text="Parent folder column (when NameAndParent is selected)" TextWrapping="Wrap"/>
+                                <ComboBox ItemsSource="{Binding MappingColumns}" SelectedItem="{Binding MappingParentColumn, Mode=TwoWay}" Margin="0,3,0,10"/>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <Button Content="Match / Preview" Click="MappingResolve_Click" IsEnabled="{Binding CanResolveMapping}"/>
+                                    <Button Content="Export safe CSV / XLSX report" Click="MappingExport_Click" IsEnabled="{Binding CanExportMapping}"/>
+                                </WrapPanel>
+                                <TextBlock Text="Manual correction (exact match, no fuzzy matching)" FontWeight="SemiBold" Margin="0,8,0,4"/>
+                                <TextBlock Text="Table source row number"/>
+                                <TextBox Text="{Binding MappingManualRow, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,4"/>
+                                <TextBlock Text="Workspace-relative file path (e.g. Photos/IMG_001.jpg)" TextWrapping="Wrap"/>
+                                <TextBox Text="{Binding MappingManualPath, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,4"/>
+                                <Button Content="Apply manual match / Revalidate" Click="MappingManual_Click" IsEnabled="{Binding CanResolveMapping}"/>
+                                <TextBlock Text="Table + metadata template" FontWeight="SemiBold" Margin="0,8,0,4"/>
+                                <TextBlock Text="Example: {Table.Code}_{Exif.DateTaken:yyyyMMdd|File.ModifiedUtc:yyyyMMdd}.jpg" TextWrapping="Wrap"/>
+                                <TextBox Text="{Binding MappingNameTemplate, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,4"/>
+                                <CheckBox Content="Apply template to matching table rows" IsChecked="{Binding MappingApplyTemplate, Mode=TwoWay}" Margin="0,4,0,4"/>
+                                <Button Content="Recalculate table + metadata preview" Click="MappingTemplate_Click" IsEnabled="{Binding CanResolveMapping}"/>
+                                <TextBlock Text="{Binding MappingStatus}" TextWrapping="Wrap" Foreground="#52637B" Margin="0,3,0,10"/>
+                            </StackPanel>
+                            <DataGrid ItemsSource="{Binding MappingRows}" IsReadOnly="True" AutoGenerateColumns="False"
+                                      CanUserAddRows="False" EnableRowVirtualization="True">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Row" Binding="{Binding Row}" Width="45"/>
+                                    <DataGridTextColumn Header="Key" Binding="{Binding Key}" Width="130"/>
+                                    <DataGridTextColumn Header="New name" Binding="{Binding ProposedName}" Width="170"/>
+                                    <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="90"/>
+                                    <DataGridTextColumn Header="Reason" Binding="{Binding Explanation}" Width="220"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </TabItem>
+                    <TabItem Header="Presets"><TextBlock Margin="14" TextWrapping="Wrap" Text="M6 — preset library pending" /></TabItem>
+                    <TabItem Header="History &amp; Recovery"><TextBlock Margin="14" TextWrapping="Wrap" Text="M5 — operation journal + review candidate; no executor, Undo or recovery" /></TabItem>
+                    <TabItem Header="Settings"><TextBlock Margin="14" TextWrapping="Wrap" Text="M6 — settings pending" /></TabItem>
+                </TabControl>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

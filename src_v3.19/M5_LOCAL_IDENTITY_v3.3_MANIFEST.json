@@ -1,0 +1,17 @@
+{
+  "candidate": "M5 v3.3 (unverified Windows build)",
+  "changed_files": {
+    "src/SmartRename.Windows/WindowsHandleIdentityReader.cs": "50b43a043a3029cb5c224a09ff12de524866ad58b8cd24965d83f051b6df29be",
+    "tests/SmartRename.UnitTests/M5FileIdentityAuditTests.cs": "67b24397c46a8e24683282d8f596c24c9c24f3d089dbfd6d78c8300eb09a9e99",
+    "build/scripts/verify_v33_identity_path_boundary.py": "9bcc84cd0606d3e6ffc297ba82c1235216bc6a7c2c93059aedc8fa4c6a9dc1e5",
+    "build/scripts/test_verify_v33_identity_path_boundary.py": "18e7c80346ee51d5382ed7171994b498ba1ea50bf5f46e95148232a2583e25ee",
+    "build/scripts/verify-current-windows.ps1": "2ad0f25f107d71ba7f7df0d4250b3db550078b846c8ff804f5dfaa740d28c82f",
+    ".github/workflows/ci-windows.yml": "9183a86461879e7490fe94c68ab591bc256a33dd36473ca0ed36baea3b9d20a8",
+    "AGENTS.md": "ee54dadf0c35385ff79431624b0a795770f43c8e85504656983924197a61b5f4",
+    "README.md": "e01fb6d426af3026d95cddf4b58edd5a9ba838ebf404dc6183a4b40998570464",
+    "docs/work-tracking/current-work.md": "686cf4785385ab38249cdb56c6d2c7b0de8b776e6201872de6bdfefd3a6682ef",
+    "docs/work-tracking/work-debt.md": "d98af9f12b562b26d363f8d87a10c68d6113e9ac559e976fee5a490278b2e067",
+    "docs/architecture/adr/ADR-038-windows-local-identity-path-policy.md": "64951a06f2db0a9ba30f0128d1b19aba70a1e5f38409c21658cfcf853987f722",
+    "docs/work-tracking/m5-v3.3-identity-path-policy-progress.md": "d90966e7a6774e7cc7b6d3914a5a6cdf814759e7e8343cc835bc02999fd9b728"
+  }
+}

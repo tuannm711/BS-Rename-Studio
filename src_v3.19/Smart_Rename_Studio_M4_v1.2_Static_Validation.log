@@ -1,0 +1,64 @@
+$ python build/scripts/verify_dependencies.py
+STATIC ARCHITECTURE GATE: PASS
+Projects: 15; references: 47; central packages: 6
+Verified: .slnx inventory, references, cycles, layers, NuGet central versions, UI mutation policy, required files
+NOTE: This is not a dotnet restore/build/test and does NOT complete M0.
+RESULT: PASS
+
+$ python build/scripts/test_verify_dependencies.py
+test_baseline_passes (__main__.DependencyVerifierTests.test_baseline_passes) ... ok
+test_entrypoint_file_move_is_detected (__main__.DependencyVerifierTests.test_entrypoint_file_move_is_detected) ... ok
+test_forbidden_reference_detected (__main__.DependencyVerifierTests.test_forbidden_reference_detected) ... ok
+test_noncentral_package_version_detected (__main__.DependencyVerifierTests.test_noncentral_package_version_detected) ... ok
+test_unlisted_project_is_detected (__main__.DependencyVerifierTests.test_unlisted_project_is_detected) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 4.540s
+
+OK
+RESULT: PASS
+
+$ python build/scripts/verify_m1_sql_schema.py
+M1 SQLite SQL verification: PASS (schema v1, tables, unique rollback, foreign key).
+NOTE: C# SDK compilation, repository tests, Windows WPF and filesystem scanner are unverified.
+RESULT: PASS
+
+$ python build/scripts/verify_m1_ui.py
+M1 UI STATIC GATE: PASS (8 tabs, bound paged list, virtualization, actions, no direct file mutations)
+NOTE: This does not verify XAML compilation, interactive Windows behavior, or tests.
+RESULT: PASS
+
+$ python build/scripts/verify_m2_structure.py
+M2 STRUCTURE: PASS
+NOTE: Static text checks DO NOT compile C#, verify WPF, or prove runtime correctness.
+RESULT: PASS
+
+$ python build/scripts/verify_m2_advanced_ui.py
+M2 ADVANCED UI STATIC GATE: PASS
+NOTICE: Static check only. Windows dotnet restore/build/test and interactive UI verification remain required.
+RESULT: PASS
+
+$ python build/scripts/verify_m3_structure.py
+External ffprobe JSON fixture: PASS (actual WAV generated and inspected)
+OOXML metadata ZIP fixture: PASS (Unicode core.xml)
+M3 STATIC/EXTERNAL TOOL CHECK: PASS
+NOTE: ExifTool, .NET xUnit and Windows WPF runtime are NOT verified by this script.
+RESULT: PASS
+
+$ python build/scripts/verify_m3_builder.py
+M3 BUILDER SOURCE CHECK: PASS
+NOTE: The source check does not compile C# or execute WPF. Run Windows .NET validation.
+RESULT: PASS
+
+$ python build/scripts/verify_m3_raw_resolver.py
+M3 RAW/RESOLVER STATIC CHECK: PASS
+NOTE: No C# execution/.NET compilation or interactive Windows test has occurred.
+RESULT: PASS
+
+$ python build/scripts/verify_m4_structure.py
+M4 STRUCTURAL CHECK: PASS
+WARNING: C# import/mapping/export logic and WPF interaction NOT executed by this script.
+RESULT: PASS
+
+Dotnet SDK available: False
+No C# build or WPF execution was performed.

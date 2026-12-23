@@ -1,0 +1,15 @@
+# Rust build output
+/target/
+
+# Original v3.19 archive (already extracted in src_v3.19/)
+/*.zip
+
+# Editors / OS
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local agent settings
+.claude/

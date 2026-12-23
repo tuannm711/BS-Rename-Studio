@@ -1,0 +1,28 @@
+{
+  "version": "v2.3",
+  "label": "M5 source candidate — internal Windows handle-bound no-overwrite primitive",
+  "accepted": false,
+  "endUserExecutionEnabled": false,
+  "dotnetBuildVerified": false,
+  "windowsRuntimeVerified": false,
+  "staticChecks": {
+    "groupsRun": 21,
+    "groupsPassed": 21,
+    "newChecksPassed": 17
+  },
+  "newFiles": [
+    "src/SmartRename.Windows/WindowsHandleBoundRenamePrimitive.cs",
+    "src/SmartRename.Windows/Properties/AssemblyInfo.cs",
+    "tests/SmartRename.UnitTests/M5HandleRenamePrimitiveTests.cs",
+    "build/scripts/verify_m5_handle_primitive.py",
+    "docs/architecture/adr/ADR-029-unwired-handle-bound-no-overwrite-primitive.md",
+    "docs/testing/m5-handle-primitive-v2.3-windows-smoke.md"
+  ],
+  "knownBlockers": [
+    "No .NET SDK in environment; Windows build/xUnit/WPF unverified",
+    "No batch authorization, no durable per-syscall journal",
+    "No crash recovery or Undo",
+    "Parent path races remain",
+    "No physical temporary staging/reservation"
+  ]
+}

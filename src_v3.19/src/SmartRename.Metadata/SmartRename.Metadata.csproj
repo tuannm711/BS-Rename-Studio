@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SmartRename.Application\SmartRename.Application.csproj" />
+    <ProjectReference Include="..\..\src\SmartRename.Domain\SmartRename.Domain.csproj" />
+  </ItemGroup>
+</Project>

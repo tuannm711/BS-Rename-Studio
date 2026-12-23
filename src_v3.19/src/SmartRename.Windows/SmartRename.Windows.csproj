@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SmartRename.Application\SmartRename.Application.csproj" />
+    <ProjectReference Include="..\..\src\SmartRename.Domain\SmartRename.Domain.csproj" />
+    <ProjectReference Include="..\..\src\SmartRename.Filesystem\SmartRename.Filesystem.csproj" />
+    <ProjectReference Include="..\..\src\SmartRename.Persistence\SmartRename.Persistence.csproj" />
+    <ProjectReference Include="..\..\src\SmartRename.Rules\SmartRename.Rules.csproj" />
+    <ProjectReference Include="..\..\src\SmartRename.Mapping\SmartRename.Mapping.csproj" />
+    <ProjectReference Include="..\..\src\SmartRename.Metadata\SmartRename.Metadata.csproj" />
+    <ProjectReference Include="..\..\src\SmartRename.Metadata.ExifTool\SmartRename.Metadata.ExifTool.csproj" />
+    <ProjectReference Include="..\..\src\SmartRename.Metadata.Ffprobe\SmartRename.Metadata.Ffprobe.csproj" />
+    <ProjectReference Include="..\..\src\SmartRename.Metadata.Documents\SmartRename.Metadata.Documents.csproj" />
+  </ItemGroup>
+</Project>

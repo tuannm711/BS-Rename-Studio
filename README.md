@@ -1,0 +1,61 @@
+# Smart Rename Studio 4.0 (Rust)
+
+Phần mềm đổi tên file hàng loạt cho Windows, an toàn trước hết: **không bao giờ ghi đè**, mọi lần chạy đều được **ghi nhật ký** và **hoàn tác được**.
+
+Phiên bản 4.0 là bản viết lại hoàn toàn bằng **Rust** của Smart Rename Studio v3.19 (C#/WPF). Giao diện được thiết kế trên **Figma** trước, rồi dựng bằng **egui**.
+
+![Đổi tên nhanh](docs/images/01-doi-ten-nhanh.png)
+
+## Chức năng chính
+
+| Chức năng | Mô tả ngắn |
+|---|---|
+| Đổi tên nhanh | Tìm & thay, thêm chữ, đánh số, hoa/thường, làm sạch, đổi đuôi; xem trước ngay khi gõ |
+| Quy tắc nâng cao | Chuỗi nhiều bước, mỗi bước có điều kiện, có **truy vết** từng bước làm gì với từng file |
+| Metadata & mẫu tên | Đọc EXIF, tag nhạc, video, PDF, Office; đặt tên bằng mẫu `{Exif.DateTaken:yyyyMMdd}_{Counter:000}` |
+| Ghép Excel / CSV | Đổi tên theo bảng (xlsx, xls, ods, csv), ghép **chính xác**, có báo cáo từng dòng |
+| Kiểm tra & thực hiện | Thống kê, lọc, xác nhận rồi mới đổi; chuỗi/vòng/đổi hoa-thường đi qua tên tạm |
+| Lịch sử & khôi phục | Hoàn tác có điều kiện, tiếp tục phần còn lại, đối chiếu ổ đĩa sau khi bị gián đoạn |
+| Bộ mẫu | 14 mẫu có sẵn, lưu/nhập/xuất mẫu của bạn (JSON) |
+| Cài đặt | Tiếng Việt/English, Sáng/Tối/Theo Windows, 5 màu nhấn, múi giờ, Unicode… |
+
+## Chạy nhanh
+
+```powershell
+# Build bản phát hành (cần Rust — xem docs/05-xay-dung-va-kiem-thu.md)
+.\build.ps1
+# Chạy
+.\target\release\SmartRenameStudio.exe
+```
+
+File chạy là **một file exe duy nhất** (~12 MB), chỉ dùng DLL có sẵn của Windows, không cần cài đặt. Dữ liệu (cài đặt, bộ mẫu, nhật ký) lưu tại `%APPDATA%\SmartRename`.
+
+## Cấu trúc thư mục
+
+```
+Cargo.toml                 workspace (phiên bản 4.0.0)
+build.ps1                  build + test + clippy một lệnh
+crates/
+  srs-core/                lõi: quy tắc, mẫu tên, metadata, kế hoạch đổi tên, nhật ký, hoàn tác (không phụ thuộc UI)
+    examples/make_demo.rs  tạo thư mục dữ liệu mẫu để thử
+  srs-app/                 ứng dụng Windows (eframe/egui): theme, màn hình, luồng nền
+docs/                      tài liệu dự án (đọc theo thứ tự số)
+src_v3.19/                 mã nguồn C# v3.19 (tham khảo)
+```
+
+## Tài liệu
+
+| Tệp | Nội dung |
+|---|---|
+| [docs/01-tong-quan.md](docs/01-tong-quan.md) | Mục tiêu, phạm vi, danh sách chức năng chi tiết |
+| [docs/02-thiet-ke-giao-dien.md](docs/02-thiet-ke-giao-dien.md) | Thiết kế Figma, ngôn ngữ thiết kế, bảng màu, từng màn hình |
+| [docs/03-kien-truc.md](docs/03-kien-truc.md) | Kiến trúc, mô hình an toàn, luồng xử lý, quyết định kỹ thuật |
+| [docs/04-huong-dan-su-dung.md](docs/04-huong-dan-su-dung.md) | Hướng dẫn sử dụng cho người dùng cuối |
+| [docs/05-xay-dung-va-kiem-thu.md](docs/05-xay-dung-va-kiem-thu.md) | Môi trường build, test, kiểm thử giao diện tự động và bằng thao tác thật, ma trận kiểm chứng |
+| [docs/06-nhat-ky-phat-trien.md](docs/06-nhat-ky-phat-trien.md) | Quá trình phát triển theo từng giai đoạn |
+| [docs/07-lesson-learned.md](docs/07-lesson-learned.md) | Vấn đề phát sinh, nguyên nhân, cách khắc phục |
+| [docs/08-tham-chieu.md](docs/08-tham-chieu.md) | Cú pháp mẫu tên, trường metadata, mã lỗi, bộ mẫu |
+
+## Giấy phép
+
+MIT.

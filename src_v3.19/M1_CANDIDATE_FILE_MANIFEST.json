@@ -1,0 +1,496 @@
+{
+  "artifact": "SRS M1 candidate",
+  "status": "NOT_COMPILED_NOT_ACCEPTED",
+  "files": [
+    {
+      "path": ".editorconfig",
+      "sha256": "ca66f706dfec88f65e1db3a75da9eefa75b105cf328ae44a8fa7aa47d6504673",
+      "bytes": 371
+    },
+    {
+      "path": ".gitattributes",
+      "sha256": "7935342f50d6ae938da9e5569eac91dda25956b2ccebc072e7a1974f6c291f2a",
+      "bytes": 103
+    },
+    {
+      "path": ".github/workflows/ci-windows.yml",
+      "sha256": "a6c32b85ee1eb1c182a337c0326b521b51aeb6ac49a1bad8a136da730dd45270",
+      "bytes": 860
+    },
+    {
+      "path": ".github/workflows/release-windows.yml",
+      "sha256": "0d2ff62994b63e9ecf3d25b938b0acbed6d4b6371b9875e64f7b87f4590c800c",
+      "bytes": 256
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "7a13b6950c01118eb863e0b5e9f80da34c5d9d6f419a3161b0dbb669c7cef71a",
+      "bytes": 189
+    },
+    {
+      "path": "AGENTS.md",
+      "sha256": "008e6d7b351202fdb6b221e1c484d2909c2062f858f1706ae9be02441bcc2348",
+      "bytes": 2166
+    },
+    {
+      "path": "Directory.Build.props",
+      "sha256": "cb3ff594d0be9067fd090d16e233e24948ccc9a27f659b8205fc0992bca157ad",
+      "bytes": 304
+    },
+    {
+      "path": "Directory.Packages.props",
+      "sha256": "be626da669bc4e0dac012fa6e242e9c5bb541065d499170195b95a4912d63aca",
+      "bytes": 611
+    },
+    {
+      "path": "README.md",
+      "sha256": "0f1b965c38d887635fcbf9c03bb13a4e047fc544798f95c28bcb2d1b02427676",
+      "bytes": 2669
+    },
+    {
+      "path": "SmartRenameStudio.slnx",
+      "sha256": "2e9d8136ba501a64f2ff9047b3a28268247a0ed3840f77873468755457c4d75b",
+      "bytes": 1193
+    },
+    {
+      "path": "build/installer/README.md",
+      "sha256": "35608b8f8eb6272d8bceb39f668880ab26ea237e5d3cb0c134c78c5ffc53b056",
+      "bytes": 72
+    },
+    {
+      "path": "build/scripts/test_verify_dependencies.py",
+      "sha256": "33e14199cd4f58ff34079f40dfba6b208dcfa74fef99c0e63ac66395295854bc",
+      "bytes": 2884
+    },
+    {
+      "path": "build/scripts/verify-m0.ps1",
+      "sha256": "876b62aed62a32d1087af511c11d3eb55cf02121dda8b6f2a88af02f45f8691f",
+      "bytes": 4050
+    },
+    {
+      "path": "build/scripts/verify-m1.ps1",
+      "sha256": "0fcf052c641b9801e3bfe3fe9bbd6405eafaa961e4d9e3f9a0bd1b963fa08591",
+      "bytes": 600
+    },
+    {
+      "path": "build/scripts/verify_dependencies.py",
+      "sha256": "da263faf9f1bbbf41a5a11237e849f12a28305d17d9f1eb485a39d96a9c9be09",
+      "bytes": 7328
+    },
+    {
+      "path": "build/scripts/verify_m1_sql_schema.py",
+      "sha256": "51a25d8ecef31110eb88f22f51d6f2956c35e1b20cb40a5ea3f8abc34caaf3c6",
+      "bytes": 2190
+    },
+    {
+      "path": "design/ui-prototype.html",
+      "sha256": "4ad07d1d18123afa103175549db00a92d9cf2980d35b790f3b1c0f9e62828eff",
+      "bytes": 45487
+    },
+    {
+      "path": "docs/architecture/adr/ADR-009-plan-approval.md",
+      "sha256": "aefd0586d983a93866f1147485eca047c7dfd2d8dd1736155c0a392272e7ee60",
+      "bytes": 678
+    },
+    {
+      "path": "docs/architecture/adr/ADR-010-m0-sqlite-scope.md",
+      "sha256": "0bbf42b952a16109d4b22acd3ab309674f4113a4ee1276972f4e7434091ce6d2",
+      "bytes": 1074
+    },
+    {
+      "path": "docs/architecture/adr/ADR-011-m1-workspace-contracts.md",
+      "sha256": "d26535aba8c3c490b18a77e52dc3a393c3e37b0f90a53ef4661d234f8d0182b8",
+      "bytes": 2896
+    },
+    {
+      "path": "docs/architecture/metadata-contract.md",
+      "sha256": "30df3b5a28fce531e71f24e9667004a29a6458968649d76357d5e857a6457d6c",
+      "bytes": 542
+    },
+    {
+      "path": "docs/architecture/persistence.md",
+      "sha256": "d1fa7d2d0057fe23321f9481cd4bc1c1eef2af641abb31a8f23d81d4d64e132a",
+      "bytes": 363
+    },
+    {
+      "path": "docs/architecture/rename-safety.md",
+      "sha256": "0f2769b38033d24fd8b2dc36ce01619924152e7886c39b53eb3b5d9a3f144fcc",
+      "bytes": 845
+    },
+    {
+      "path": "docs/architecture/rule-language.md",
+      "sha256": "33993005a397eb5653b6e6023c8253572705168b70787ffca46055a1fd5c2e26",
+      "bytes": 414
+    },
+    {
+      "path": "docs/architecture/system-overview.md",
+      "sha256": "4d123a29fef317de1f94d3c491f5efa630978e398d3bd485181f048bd59c50b7",
+      "bytes": 770
+    },
+    {
+      "path": "docs/compliance/third-party-licenses.md",
+      "sha256": "5e7aebbe222d031c76711e2b8651bcc7c50caa6e2ca98574255ae462cb6e4a4c",
+      "bytes": 342
+    },
+    {
+      "path": "docs/product/codex-handoff-m0.md",
+      "sha256": "59ac28293555a4e63cd212a39d195562ccf9a2ddd1f7facc4012ee7ed73efe34",
+      "bytes": 3264
+    },
+    {
+      "path": "docs/product/functional-spec-v0.2.md",
+      "sha256": "940a7483227535822874c5bd0c181cb7d3b5a346487267cb2595d771002d439d",
+      "bytes": 21490
+    },
+    {
+      "path": "docs/product/technical-spec-v0.3.md",
+      "sha256": "d56faf84fbba1c7c9cb7899d288ea8d4efe04a10f0d41ab670955a8094748db7",
+      "bytes": 49697
+    },
+    {
+      "path": "docs/testing/acceptance-matrix.md",
+      "sha256": "1286f9ab3c2fd3ffe2fa3e477ad897e75192e31baa4a40964a858812f9021503",
+      "bytes": 376
+    },
+    {
+      "path": "docs/testing/benchmark-protocol.md",
+      "sha256": "1ca1e034d385ce6b994080b43da075b9d257745f227ce7568b8a7a16b5685e6f",
+      "bytes": 265
+    },
+    {
+      "path": "docs/testing/m0-windows-verification.md",
+      "sha256": "56cb3b1e914025bdf0eed37bfae5b1f0a9d3d044d7a8b1272417c3cb74870d07",
+      "bytes": 2614
+    },
+    {
+      "path": "docs/testing/metadata-coverage.md",
+      "sha256": "3898f295f58d7330bd7e0259b91f53ea2173189dcc26396b130ffb6402270a2a",
+      "bytes": 254
+    },
+    {
+      "path": "docs/work-tracking/current-work.md",
+      "sha256": "a29d81fe7de50b5d3e0d8f38a2896cbe1fb1cead1b91ff12105e372271704ba4",
+      "bytes": 941
+    },
+    {
+      "path": "docs/work-tracking/m0-implementation-report.md",
+      "sha256": "a5d8b1d6f1b408ac561c7afa218eadb35556b3e3dc1bc05bb1b42dcbd6bd734b",
+      "bytes": 4108
+    },
+    {
+      "path": "docs/work-tracking/m0-verification-hardening-report.md",
+      "sha256": "6ea805a85107d675e33d642513411e23f3eb4150929ff6492286adc261f10b5e",
+      "bytes": 2934
+    },
+    {
+      "path": "docs/work-tracking/m1-candidate-progress.md",
+      "sha256": "d9da0aadf8d746c4d658c06db75a2ad8ef831325b35173fce9f82ec8f4644f74",
+      "bytes": 2196
+    },
+    {
+      "path": "docs/work-tracking/roadmap.md",
+      "sha256": "81e651cba024c18b2715556191863a546084b9b5720e6a109323c881d89fea56",
+      "bytes": 898
+    },
+    {
+      "path": "docs/work-tracking/work-debt.md",
+      "sha256": "f95c297f90f9662fa6f08d017ed9545148cca65bb3b0cc6d60decc58c042e4c4",
+      "bytes": 1289
+    },
+    {
+      "path": "global.json",
+      "sha256": "20c93ca7812d0a9825eef71217156f95ab2f4fe5aadfeb22ebc1c24b630018d3",
+      "bytes": 111
+    },
+    {
+      "path": "src/SmartRename.Application/Contracts.cs",
+      "sha256": "909fc0c2d0fbeb798ba944d5ce6e63fbe8365103326b34140b75d062300ef7a7",
+      "bytes": 1955
+    },
+    {
+      "path": "src/SmartRename.Application/ServiceRegistration.cs",
+      "sha256": "55ee0f8d0ce6dc184aa56a02314b40dfe8d8e9ea146c162aa8df9fddee2bcab3",
+      "bytes": 765
+    },
+    {
+      "path": "src/SmartRename.Application/SmartRename.Application.csproj",
+      "sha256": "9b327a640189b20fb56d372a3c06d359832941f66f392f9e55549eb7494fdd01",
+      "bytes": 403
+    },
+    {
+      "path": "src/SmartRename.Application/WorkspaceContracts.cs",
+      "sha256": "080b1e9a16d9869cf21de8a4c7a17e2cce0db34fff6e8e4a4125646351ad1eef",
+      "bytes": 799
+    },
+    {
+      "path": "src/SmartRename.Cli/Program.cs",
+      "sha256": "5be2f79bc052b7497248649f7b5e1bee6f5e3f6f41d22d89b3df2afc5cd00ff4",
+      "bytes": 208
+    },
+    {
+      "path": "src/SmartRename.Cli/SmartRename.Cli.csproj",
+      "sha256": "f9093edc2244948ccdaa733205b6d40da989a4c7ce9c1bf57563a00b95565e15",
+      "bytes": 381
+    },
+    {
+      "path": "src/SmartRename.Desktop/App.xaml",
+      "sha256": "ff7d7f6924c07f28ca546873a8a684a4aaeb5052072ca73c2c921c9d199b00b2",
+      "bytes": 309
+    },
+    {
+      "path": "src/SmartRename.Desktop/App.xaml.cs",
+      "sha256": "9e2784bff9810dc2b9edd9def9cb272beb27f0f9cd217ddb10039b748d8b48d8",
+      "bytes": 96
+    },
+    {
+      "path": "src/SmartRename.Desktop/MainWindow.xaml",
+      "sha256": "5474ea1c32eceb21d5d1893ceed79c710a31ba6393e775500fba0c32aece148a",
+      "bytes": 1832
+    },
+    {
+      "path": "src/SmartRename.Desktop/MainWindow.xaml.cs",
+      "sha256": "1701c8ee895ae802a857a97249356c8650c8229a8ab180cfdddf658ef3a9ab0d",
+      "bytes": 148
+    },
+    {
+      "path": "src/SmartRename.Desktop/SmartRename.Desktop.csproj",
+      "sha256": "75520734d67be7886ab9e68ae83bbfd1a949824cee210f48340690a5c3479f40",
+      "bytes": 476
+    },
+    {
+      "path": "src/SmartRename.Domain/ErrorModels.cs",
+      "sha256": "1827a96b98a4c9b9855ec0d276b92f8634384543676e0ddced7485741b14fc80",
+      "bytes": 2108
+    },
+    {
+      "path": "src/SmartRename.Domain/FileModels.cs",
+      "sha256": "43cef1fb2f2eab3862bc37a9803f00dd40c252108b1cb2fa323392c0ddd0d9c5",
+      "bytes": 867
+    },
+    {
+      "path": "src/SmartRename.Domain/MappingModels.cs",
+      "sha256": "932a4e181a421f9ab7a6cc15e46c4ada9f6e78ec59bd439c702efb068938c8f6",
+      "bytes": 537
+    },
+    {
+      "path": "src/SmartRename.Domain/MetadataModels.cs",
+      "sha256": "0d41f543f168f4b153c7a974c3b3ff4e60ca6de22474aa9be5bda2e7f28d82b2",
+      "bytes": 1410
+    },
+    {
+      "path": "src/SmartRename.Domain/OperationModels.cs",
+      "sha256": "eda71cc2816db8f8a906b6e46c617ce3d4fb1e2fbe8f170162c4458f676a89c2",
+      "bytes": 1927
+    },
+    {
+      "path": "src/SmartRename.Domain/PreviewModels.cs",
+      "sha256": "737c5022dbb5a7143d2e21b07be53544ae047f49cf975a8353df808d00f95d5b",
+      "bytes": 684
+    },
+    {
+      "path": "src/SmartRename.Domain/RuleModels.cs",
+      "sha256": "a5daba95b024489d101ce7bd995365b135cecc79454ed7ba28003b947566725f",
+      "bytes": 1066
+    },
+    {
+      "path": "src/SmartRename.Domain/SmartRename.Domain.csproj",
+      "sha256": "46e88316ddb9539536295a6a3e483aaa0ee08d6dd3c21480e6accd2ed56efc71",
+      "bytes": 166
+    },
+    {
+      "path": "src/SmartRename.Domain/WorkspaceModels.cs",
+      "sha256": "de5c66a7ddb4d9fce51f96ef18ec02fd801685a7b4b2a3d146f344730cf17b28",
+      "bytes": 468
+    },
+    {
+      "path": "src/SmartRename.Filesystem/ModuleInfo.cs",
+      "sha256": "8f36a13725f07966e496629be285889369b349b5acd68f821982afb5b53ca923",
+      "bytes": 225
+    },
+    {
+      "path": "src/SmartRename.Filesystem/SafeFileScanner.cs",
+      "sha256": "9c36a8b126257f68497fc52db20adb044455c8d816b3069973b1be915f4b77d5",
+      "bytes": 5351
+    },
+    {
+      "path": "src/SmartRename.Filesystem/SmartRename.Filesystem.csproj",
+      "sha256": "502ec87811fa372454c11d38e7e96e832a1bdef132065e26aae5042c2fd8be6e",
+      "bytes": 385
+    },
+    {
+      "path": "src/SmartRename.Mapping/ModuleInfo.cs",
+      "sha256": "2fcfb494515158bb681ed4c901a91e516148a606197861d9f03ec2f8b9e00798",
+      "bytes": 222
+    },
+    {
+      "path": "src/SmartRename.Mapping/SmartRename.Mapping.csproj",
+      "sha256": "502ec87811fa372454c11d38e7e96e832a1bdef132065e26aae5042c2fd8be6e",
+      "bytes": 385
+    },
+    {
+      "path": "src/SmartRename.Metadata/ModuleInfo.cs",
+      "sha256": "ec97dd77cc217e7f6c02627272c3f5346e5465cab7d6e235ac9e8af2eb0e6b6c",
+      "bytes": 223
+    },
+    {
+      "path": "src/SmartRename.Metadata/SmartRename.Metadata.csproj",
+      "sha256": "502ec87811fa372454c11d38e7e96e832a1bdef132065e26aae5042c2fd8be6e",
+      "bytes": 385
+    },
+    {
+      "path": "src/SmartRename.Metadata.Documents/ModuleInfo.cs",
+      "sha256": "d8332be8a633f480981e8f388728a08d320ea6446c07049bcc7e3401d4391157",
+      "bytes": 233
+    },
+    {
+      "path": "src/SmartRename.Metadata.Documents/SmartRename.Metadata.Documents.csproj",
+      "sha256": "e3f8413cf9f36a9b42668d967be762e5cc7c50bdd11d10cb8d9a10cc85bd2b7f",
+      "bytes": 479
+    },
+    {
+      "path": "src/SmartRename.Metadata.ExifTool/ModuleInfo.cs",
+      "sha256": "9a9c53fead24364200b3a28c9223e30b9402e57967050aca4898e062342e43d4",
+      "bytes": 232
+    },
+    {
+      "path": "src/SmartRename.Metadata.ExifTool/SmartRename.Metadata.ExifTool.csproj",
+      "sha256": "e3f8413cf9f36a9b42668d967be762e5cc7c50bdd11d10cb8d9a10cc85bd2b7f",
+      "bytes": 479
+    },
+    {
+      "path": "src/SmartRename.Metadata.Ffprobe/ModuleInfo.cs",
+      "sha256": "51a99c220bd6986055a50b5a4352a1417a3ee998aa91e446ba8642fd279db40d",
+      "bytes": 231
+    },
+    {
+      "path": "src/SmartRename.Metadata.Ffprobe/SmartRename.Metadata.Ffprobe.csproj",
+      "sha256": "e3f8413cf9f36a9b42668d967be762e5cc7c50bdd11d10cb8d9a10cc85bd2b7f",
+      "bytes": 479
+    },
+    {
+      "path": "src/SmartRename.Persistence/ModuleInfo.cs",
+      "sha256": "4087c637c0d69a4869e506e4f9a7d0630a7794f6b3f520dabbb67cf76b68d3ef",
+      "bytes": 226
+    },
+    {
+      "path": "src/SmartRename.Persistence/SmartRename.Persistence.csproj",
+      "sha256": "e0fd3fc5e613632adbbc38f8998b214b159b2eb249eb65b8355e49ff6782ec0b",
+      "bytes": 442
+    },
+    {
+      "path": "src/SmartRename.Persistence/SqliteWorkspaceRepository.cs",
+      "sha256": "20a352a084a640c9b1f24ada2a7b5e229ffdb8ea6636b6b939932c995a4e052e",
+      "bytes": 15435
+    },
+    {
+      "path": "src/SmartRename.Rules/ModuleInfo.cs",
+      "sha256": "296afef44cf55aac13c35e0d8d126bd725e4ba315040ea799976c3a940159e5d",
+      "bytes": 220
+    },
+    {
+      "path": "src/SmartRename.Rules/SmartRename.Rules.csproj",
+      "sha256": "502ec87811fa372454c11d38e7e96e832a1bdef132065e26aae5042c2fd8be6e",
+      "bytes": 385
+    },
+    {
+      "path": "src/SmartRename.Windows/ModuleInfo.cs",
+      "sha256": "9de0ba34d78a3990cd26d4b73a6fd828e2754df4089a2202979d707f9836b0c1",
+      "bytes": 222
+    },
+    {
+      "path": "src/SmartRename.Windows/SmartRename.Windows.csproj",
+      "sha256": "502ec87811fa372454c11d38e7e96e832a1bdef132065e26aae5042c2fd8be6e",
+      "bytes": 385
+    },
+    {
+      "path": "testdata/filesystem-scenarios/README.md",
+      "sha256": "03698c7162cb766f56501cbaa0be2168a77ee3bafbc2823d6f9717f86f96ff88",
+      "bytes": 72
+    },
+    {
+      "path": "testdata/manifest.json",
+      "sha256": "e48d2fa35eaf53ddef839e8c42549275dc19e959a2caff81d04bbe2dd374cb08",
+      "bytes": 181
+    },
+    {
+      "path": "testdata/mappings/README.md",
+      "sha256": "03698c7162cb766f56501cbaa0be2168a77ee3bafbc2823d6f9717f86f96ff88",
+      "bytes": 72
+    },
+    {
+      "path": "testdata/metadata-fixtures/README.md",
+      "sha256": "03698c7162cb766f56501cbaa0be2168a77ee3bafbc2823d6f9717f86f96ff88",
+      "bytes": 72
+    },
+    {
+      "path": "tests/SmartRename.Benchmarks/README.md",
+      "sha256": "03698c7162cb766f56501cbaa0be2168a77ee3bafbc2823d6f9717f86f96ff88",
+      "bytes": 72
+    },
+    {
+      "path": "tests/SmartRename.ContractTests/ContractShapeTests.cs",
+      "sha256": "4c2243cf0bcd180dbb543b7f56616ff7a7abb2c7b35d95b629137a08818b2706",
+      "bytes": 1165
+    },
+    {
+      "path": "tests/SmartRename.ContractTests/DependencyPolicyTests.cs",
+      "sha256": "e21a0a3299d991277456df0141fceb9a2b415a68593ed8a9e508f33f17363ba3",
+      "bytes": 1847
+    },
+    {
+      "path": "tests/SmartRename.ContractTests/M0InterfaceSafetyTests.cs",
+      "sha256": "c0dd3c02a5b449ca1d0003fa40664fc52739163097d6a639b96edeb5918e79c6",
+      "bytes": 2047
+    },
+    {
+      "path": "tests/SmartRename.ContractTests/SmartRename.ContractTests.csproj",
+      "sha256": "8101e21aba054f0eb2dadb03b384845f170382484b9a5c7a82b150324e9396d4",
+      "bytes": 703
+    },
+    {
+      "path": "tests/SmartRename.IntegrationTests/README.md",
+      "sha256": "03698c7162cb766f56501cbaa0be2168a77ee3bafbc2823d6f9717f86f96ff88",
+      "bytes": 72
+    },
+    {
+      "path": "tests/SmartRename.RecoveryTests/README.md",
+      "sha256": "03698c7162cb766f56501cbaa0be2168a77ee3bafbc2823d6f9717f86f96ff88",
+      "bytes": 72
+    },
+    {
+      "path": "tests/SmartRename.UITests/README.md",
+      "sha256": "03698c7162cb766f56501cbaa0be2168a77ee3bafbc2823d6f9717f86f96ff88",
+      "bytes": 72
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/DomainRoundTripTests.cs",
+      "sha256": "ffe3c49ad7535f79f98ab0d1a40d4e7e92e0f80b86d6125055e49220605b8788",
+      "bytes": 1658
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/ErrorTaxonomyTests.cs",
+      "sha256": "db4df188f3501c537f26c8230930f01aab263f132b9c3bd9d2b01e6306670c14",
+      "bytes": 1108
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M0ContractEdgeCaseTests.cs",
+      "sha256": "ad46d2d3cc922229c072580e6154a056d7a0cc6709398f6992924dcafb093907",
+      "bytes": 3594
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M1FileScannerTests.cs",
+      "sha256": "33ce18c1c182b39e4ffd0382eb5713c887f2c9cf01c0c29f76f3f7930ba1fc99",
+      "bytes": 4009
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/M1WorkspacePersistenceTests.cs",
+      "sha256": "5217ea3569d583334efdf8d15abd2b97724dc75344af65fc9d3fb68b434f0103",
+      "bytes": 5751
+    },
+    {
+      "path": "tests/SmartRename.UnitTests/SmartRename.UnitTests.csproj",
+      "sha256": "6df2ec943bdb2a824d0f15ad2259433d184842e77fa346df0354b95cc297bbd5",
+      "bytes": 901
+    }
+  ]
+}

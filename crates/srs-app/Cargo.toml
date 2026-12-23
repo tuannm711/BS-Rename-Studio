@@ -1,0 +1,19 @@
+[package]
+name = "srs-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "SmartRenameStudio"
+path = "src/main.rs"
+
+[dependencies]
+srs-core = { path = "../srs-core" }
+eframe = { version = "0.31", default-features = false, features = ["glow", "default_fonts"] }
+egui_extras = { version = "0.31", default-features = false }
+rfd = "0.15"
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }

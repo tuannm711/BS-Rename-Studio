@@ -1,0 +1,17 @@
+{
+  "candidate": "v3.11",
+  "acceptance": "NOT_ACCEPTED_WINDOWS_UNVERIFIED",
+  "change": "Optimistic SQLite index digest CAS for concurrent workspace rescans",
+  "no_file_mutations": true,
+  "testing": {
+    "python_static_and_reference_scripts_passed": 9,
+    "dotnet_build": "NOT_RUN",
+    "csharp_xunit": "NOT_RUN",
+    "windows_wpf": "NOT_RUN"
+  },
+  "notes": [
+    "SQLite schema remains version 1",
+    "3 C# xUnit fixtures were authored but not executed",
+    "CAS guards indexed rows, not source file TOCTOU; M5 execution and Undo stay disabled"
+  ]
+}

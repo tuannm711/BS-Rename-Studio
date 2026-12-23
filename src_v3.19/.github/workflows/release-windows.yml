@@ -1,0 +1,10 @@
+# M7 only: packaging/signing/licensing gates are NOT active in M0.
+name: Release placeholder
+on:
+  workflow_dispatch:
+jobs:
+  blocked-until-m7:
+    if: false
+    runs-on: windows-latest
+    steps:
+      - run: echo "Release is disabled until M7 approval."
