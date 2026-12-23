@@ -191,3 +191,51 @@ New entries are in English (project rule 2).
 - **Problem:** `git push origin v0.1.0` from a Claude Code cloud session failed with `HTTP 403` and "Everything up-to-date", although pushing `develop` and `main` worked. The last line looks like success; `git ls-remote --tags origin` shows that the tag is not there.
 - **Fix:** the project owner creates the tag on the green `main` commit, from their own machine or from GitHub's *Releases → Draft a new release* page, which `release.yml` then fills with files and notes. The GitHub API refuses the session too (`HTTP 403`), even with the owner's approval.
 - **Lesson:** plan the tag as the owner's step, and check the remote after a push instead of trusting its last line.
+
+## Folders, command line and Explorer menu
+
+### L-35 · The newest run was not first
+- **Problem:** a test took `runs()[0]` as the newest run and sometimes got another one.
+- **Cause:** the list was sorted by run id, which is precise to the second only.
+- **Fix:** sort by `created`.
+- **Lesson:** an identifier that contains a time is not an ordering. Sort by the real time.
+
+### L-36 · Undo skipped files inside a renamed folder
+- **Problem:** when a run renamed files *and* the folder they are in, undo said the files had changed and left them.
+- **Cause:** undo looked for each file at the path written in the journal, but its folder had moved since. The bug was older than this work.
+- **Fix:** undo maps every path through the folder renames of the run. Test `undo_follows_folders_renamed_in_the_same_run`.
+- **Lesson:** a journalled path is only true at the moment it was written. Test combinations of features, not only each one alone.
+
+### L-37 · Tests that never ran looked like tests that passed
+- **Problem:** under Wine every test program crashed with `free(): invalid pointer`, and the filtered output showed no failures.
+- **Cause:** Wine does not cope with the environment of a cloud session. The output filter only looked for failed tests.
+- **Fix:** start Wine with `env -i` and only the variables it needs, and count the `test result` lines.
+- **Lesson:** no failures is not a pass. Check that the expected number of tests ran.
+
+### L-38 · 100 processes at once took the container down
+- **Problem:** trying the Explorer menu with 100 processes under Wine used up the memory and the session's processes were killed.
+- **Fix:** 12 processes locally; the test with 100 runs on Windows CI, and in the app tests as 100 threads.
+- **Lesson:** estimate the memory of one process before starting many.
+
+### L-39 · `mklink` reported success without creating the link
+- **Problem:** a test about links in the destination failed under Wine as if the app followed links.
+- **Cause:** Wine's `mklink /J` creates nothing and still exits with 0.
+- **Fix:** the test helper checks that the link exists. Windows CI runs the real case.
+- **Lesson:** check the setup of a test, not only its exit code (see also L-32).
+
+### L-40 · An upgrade could undo the user's choices
+- **Problem:** Inno Setup remembers the tasks of the previous install. After switching the Explorer menu off in Settings, the next upgrade would have switched it on again.
+- **Fix:** `UsePreviousTasks=no`, with `checkedonce` for the menu: offered at the first install, and left alone after that.
+- **Lesson:** when a setting can change in two places, decide which one wins and check the upgrade path.
+
+### L-41 · Clippy passed here and failed on CI
+- **Problem:** `clippy -D warnings` was clean in the cloud session and failed on CI.
+- **Cause:** the container had an older Rust than CI, which installs the newest stable version, and newer versions have more rules.
+- **Fix:** install the version that CI prints and lint with that one.
+- **Lesson:** compare tool versions before trusting a local check.
+
+### L-42 · Messages that existed in Vietnamese only
+- **Problem:** in English mode, read errors, preset names and damaged-file messages were still Vietnamese. The command line made it obvious.
+- **Cause:** `tr(vi, en)` lived in the app, so the engine returned single-language strings.
+- **Fix:** the language switch moved into the engine (`lang.rs`). `tests/english.rs` fails when a message contains Vietnamese letters in English mode.
+- **Lesson:** a rule like "all text goes through `tr`" holds only where a test checks it.

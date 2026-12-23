@@ -113,13 +113,18 @@ Mục tiêu: chạy những phần mà kịch bản tự động không chạm t
 - Release work: Windows CI, static C runtime, icon and version information in the exe, per-user installer with `.srsw` association, opening paths from the command line, release workflow.
 - Fixed: text covered by the buttons on the Settings screen (L-30); `build.ps1` failing with a MinGW gcc on PATH (L-02).
 
-## Việc có thể làm tiếp
+- The owner then asked for all planned work in this one version. Added, in this order:
+  1. the final check before a run (`batch.rs`) and the run lock (`lock.rs`) in the engine, and journal format 2;
+  2. moving files into folders by a template, with undo of the created folders;
+  3. the command line `srs`;
+  4. the Explorer menu, with one window for a selection of any size;
+  5. thumbnails on the Metadata screen;
+  6. the installer in Vietnamese, with the menu and PATH options, and code signing that waits for a certificate;
+  7. English texts for every message of the engine.
+- Fixed on the way: undo skipped files whose folder was renamed in the same run (L-36).
+- Checked: all tests on Windows CI; 20,000 files with a forced kill, then reconcile, resume and undo; the real programs and the installer in `smoke.ps1`.
 
-Kế hoạch chi tiết nằm ở [09-huong-tiep-theo.md](09-huong-tiep-theo.md). Tóm tắt:
+## What could come next
 
-- Ảnh thu nhỏ trong màn Metadata.
-- Quy tắc di chuyển vào thư mục theo mẫu (cần mở rộng `plan` cho thao tác move và tạo thư mục).
-- CLI dùng chung `srs-core`.
-- Menu chuột phải trong Explorer.
-- Bộ cài có chữ ký số.
-- Khi chỉnh widget trong app (ví dụ ô đánh dấu `Check`, công tắc `toggle` vừa thêm), cập nhật lại thành phần tương ứng trong Figma để hai bên luôn khớp.
+Nothing is planned. Open points are in [10-spec.md](10-spec.md): the `LICENSE` holder, a signing
+certificate, and the Figma file, which does not show the new screens yet.

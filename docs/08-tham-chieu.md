@@ -64,8 +64,16 @@ Danh sách đầy đủ, kèm tên hiển thị, nằm trong `srs_core::template
 | `EXT_CHANGE_BLOCKED` | Lỗi | Đổi đuôi khi chưa cho phép trong Cài đặt |
 | `EXT_CHANGED` | Cảnh báo | Đuôi file thay đổi (đã cho phép) |
 | `CASE_ONLY` | Cảnh báo | Chỉ đổi hoa/thường; sẽ đi qua tên tạm |
+| `MOVE_FILES_ONLY` | Lỗi | Only files can be moved into folders |
+| `BAD_FOLDER` | Lỗi | A folder level is not a valid Windows name |
+| `LINK_IN_PATH` | Lỗi | The destination goes through a link or junction |
+| `FOLDER_IS_FILE` | Lỗi | A file has the name of a folder that is needed |
+| `OTHER_VOLUME` | Lỗi | The destination is on another drive |
 | `RULE_WARNING` | Cảnh báo | Quy tắc báo cảnh báo (ví dụ thiếu dữ liệu, giữ tên cũ) |
 | `SKIPPED` | Bỏ qua | Quy tắc yêu cầu bỏ qua file này |
+
+Found by the final check just before a run, in `srs --json`: `FILE_LOCKED` (open in another program),
+`READ_FAILED` (the file could not be read), or one of the codes above.
 
 ## 4. Mã trạng thái Ghép Excel/CSV
 
@@ -89,6 +97,8 @@ Danh sách đầy đủ, kèm tên hiển thị, nằm trong `srs_core::template
 | `sys.photo-date` | Ảnh theo ngày chụp | Ảnh |
 | `sys.photo-camera` | Ảnh: ngày + máy ảnh | Ảnh |
 | `sys.photo-size` | Ảnh theo kích thước | Ảnh |
+| `sys.photo-folders` | Xếp ảnh theo năm và tháng | Ảnh |
+| `sys.audio-folders` | Xếp nhạc theo nghệ sĩ và album | Nhạc |
 | `sys.audio-artist` | Nhạc: Nghệ sĩ – Bài hát | Nhạc |
 | `sys.audio-track` | Nhạc: số bài + tên bài | Nhạc |
 | `sys.video-res` | Video theo độ phân giải | Video |
@@ -103,19 +113,6 @@ Danh sách đầy đủ, kèm tên hiển thị, nằm trong `srs_core::template
 
 Khi nhập JSON, mẫu có id `sys.*` được đổi sang `user.*` để không đè lên mẫu có sẵn.
 
-## 6. Định dạng tệp
+## 6. File formats
 
-### Workspace `.srsw` (JSON)
-
-```json
-{ "schema_version": 1, "name": "…", "inputs": ["D:\\Ảnh"], "mode": "Quick|Advanced|Mapping",
-  "quick_rule": {…}, "quick_numbering": {…}, "advanced_rules": [ {…} ],
-  "mapping": { "path": "…", "sheet": "…", "header_row": 1, "csv": {…}, "config": {…} } }
-```
-
-### Nhật ký `run-*.jsonl`
-
-- Dòng đầu là **header**: run_id, kind (Rename/Undo/Resume), label, created, rule_summary, source_run, items, steps.
-- Các dòng tiếp theo (trường `t`): `Intent` (sắp làm bước), `Done`, `Fail`, `RollbackIntent`, `RollbackDone`, `RollbackFail`, `SkipUnit` (đơn vị bị bỏ qua và lý do), `Reconcile` (kết quả đối chiếu: Done/NotDone/Unknown).
-- Dòng cuối là `End { status, finished }`, với status là `completed`, `partial`, `cancelled` hoặc `reconciled`.
-- Thiếu `End` nghĩa là lần chạy **bị gián đoạn**.
+Workspace, preset, journal and `srs --json`: [11-file-formats.md](11-file-formats.md).

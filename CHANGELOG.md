@@ -16,14 +16,19 @@ and can undo every run.
 - **Excel/CSV mapping**: rename from a table, with exact matching and a report for every row.
 - **Safe by design**: the whole batch is checked first, every step is journalled, and swaps go through temporary names.
 - **History**: conditional undo, resume after a stop, and disk reconciliation after a crash or power cut.
-- 14 built-in presets, `.srsw` workspaces, Vietnamese and English, light and dark themes.
+- **Move into folders**: file photos by year and month, or music by artist and album. Undo brings the files back and removes the folders it created, if they are empty.
+- **Explorer menu**: right-click files or folders and choose *Rename with Smart Rename Studio*. Any number of files opens one window.
+- **Command line** `srs`: preview, rename, history and undo for scripts and Task Scheduler, with JSON output. Runs share their history with the app.
+- **Thumbnails** of JPEG and PNG photos on the Metadata screen.
+- 16 built-in presets, `.srsw` workspaces, Vietnamese and English, light and dark themes.
 
 ### Downloads
 
 | File | Use |
 |---|---|
-| `SmartRenameStudio-0.1.0-setup.exe` | Installer for the current user; no administrator rights. Opens `.srsw` files. |
-| `SmartRenameStudio-0.1.0-portable.exe` | One file, runs without installing. |
+| `SmartRenameStudio-0.1.0-setup.exe` | Installer in Vietnamese and English, for the current user; no administrator rights. Includes the app and `srs`, opens `.srsw` files, adds the Explorer menu. |
+| `SmartRenameStudio-0.1.0-portable.exe` | The app as one file, runs without installing. |
+| `srs-0.1.0.exe` | The command line on its own. |
 | `SHA256SUMS.txt` | Checksums of the files. |
 | `THIRD-PARTY-LICENSES.txt` | Licences of the libraries and fonts inside the app. |
 
@@ -31,5 +36,6 @@ and can undo every run.
 
 - The files are **not code-signed** yet, so Windows SmartScreen may warn the first time. Compare the checksum before you choose *Run anyway*.
 - Settings, presets and journals are in `%APPDATA%\SmartRename`. Uninstalling leaves them there, so past runs can still be undone after reinstalling.
-- Avoid renaming from two windows at the same time: the second one shows the running batch as *Interrupted*.
-- The installer's own screens are in English.
+- Only one run changes files at a time. A second window or `srs` waits its turn and says so.
+- Files move between folders of the same drive only.
+- On Windows 11 the Explorer entry is under *Show more options*.

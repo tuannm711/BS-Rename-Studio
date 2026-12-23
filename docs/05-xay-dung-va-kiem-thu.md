@@ -28,7 +28,7 @@
 ```powershell
 .\build.ps1                      # test + clippy (-D warnings) + build release
 .\build.ps1 -Fast                # chỉ build release
-cargo test --workspace           # 75 test (71 lõi + 4 app)
+cargo test --workspace           # khoảng 120 test
 cargo run -p srs-app             # chạy bản debug
 cargo run -p srs-core --example make_demo -- D:\SRS-Demo   # tạo dữ liệu mẫu
 ```
@@ -39,7 +39,7 @@ Mở PowerShell mới thì đặt lại PATH:
 $env:PATH = "$env:USERPROFILE\.cargo\bin;D:\DevTools\binutils;" + $env:PATH
 ```
 
-Kết quả là `target\release\SmartRenameStudio.exe`, khoảng 12 MB. Bản release đã strip, dùng LTO thin và chạy không có cửa sổ console. Exe chỉ import DLL hệ thống (kernel32, user32, gdi32, opengl32, shell32, ole32…), nên sao chép sang máy khác là chạy được.
+Kết quả là `target\release\SmartRenameStudio.exe`, khoảng 12 MB, và `target\release\srs.exe`. Bản release đã strip, dùng LTO thin và chạy không có cửa sổ console. Exe chỉ import DLL hệ thống (kernel32, user32, gdi32, opengl32, shell32, ole32…), nên sao chép sang máy khác là chạy được.
 
 ## 3. Kiểm thử tự động (`srs-core`)
 
@@ -47,7 +47,7 @@ Kết quả là `target\release\SmartRenameStudio.exe`, khoảng 12 MB. Bản re
 |---|---|
 | names | ký tự cấm, tên dành riêng, dấu chấm/khoảng trắng cuối, so sánh hoa/thường |
 | template | cú pháp, định dạng ngày/số, dự phòng, lỗi có vị trí |
-| rules | 9 loại quy tắc, điều kiện, đánh số theo thư mục, truy vết |
+| rules | 10 loại quy tắc, điều kiện, đánh số theo thư mục, truy vết |
 | metadata | EXIF từ JPEG có EXIF thật (`testdata::jpeg_with_exif`), MP4/MKV/AVI tối thiểu, Office, file hỏng không làm sập |
 | plan | trùng đích, đích tồn tại, chuỗi, vòng, hoán đổi, đổi hoa/thường, thư mục lồng nhau |
 | exec | thực thi, hoàn lại khi lỗi, dừng giữa chừng |
@@ -55,7 +55,12 @@ Kết quả là `target\release\SmartRenameStudio.exe`, khoảng 12 MB. Bản re
 | history | hoàn tác tôn trọng file đã đổi; lần chạy gián đoạn bị khoá đến khi đối chiếu; tiếp tục; chuỗi gián đoạn → tiếp tục → hoàn tác cả chuỗi |
 | mapping | CSV nhiều bảng mã, Excel, mọi trạng thái dòng, xuất báo cáo |
 | preset, settings, workspace, scan, preview | đọc/ghi, mẫu có sẵn hợp lệ, quét không theo link |
-| `srs-app` (4 test) | định dạng số/i18n; `theme::click_card` — nút trong thẻ nhận click của chính nó, chỗ trống của thẻ thì chọn thẻ (chạy egui headless, bơm sự kiện chuột thật); `AdvUi::duplicate` giữ trạng thái bật/tắt và đặt bản sao ngay sau bản gốc |
+| `tests/moving.rs` | moving into folders: undo, foreign files in created folders, links, name clashes, folders renamed in the same run, interruption while creating folders |
+| `tests/english.rs` | everything the engine says has an English text |
+| batch, lock, journal, thumb | final check, one run at a time, old and newer formats, broken pictures |
+| `srs-cli` | real `srs` processes: preview → rename → undo, exit codes, JSON, two runs at once, recovery after a kill |
+| `srs-app`: explorer, handover, thumbs | menu registration, 100 paths gathered in one window (Windows only), thumbnail cache |
+| `srs-app` (giao diện) | định dạng số/i18n; `theme::click_card` — nút trong thẻ nhận click của chính nó, chỗ trống của thẻ thì chọn thẻ (chạy egui headless, bơm sự kiện chuột thật); `AdvUi::duplicate` giữ trạng thái bật/tắt và đặt bản sao ngay sau bản gốc |
 
 ## 4. Kiểm thử giao diện tự động (chạy app thật)
 
@@ -86,6 +91,7 @@ Các bước có sẵn:
   - `close`: đóng hộp thoại.
 - **Giao diện:** `dark`, `light`, `en`, `vi`.
 - **Khác:** `savews`, `openws`, `clear`.
+- **New in v0.1:** `movedemo` (into folders, with the default template), `explorer` (the Windows Explorer section in Settings), `files=N` (wait until N files are listed).
 - **Tiến trình:** `runlive` (đổi tên và chụp **trong lúc** đang chạy), `stop` (bấm "Dừng sau mục hiện tại").
 - **Xuất/nhập** (gọi đúng hàm mà nút gọi, chỉ thay hộp thoại bằng đường dẫn trong `SRS_SHOT_DIR`):
   - `exportxlsx`, `exportcsv`: xuất báo cáo → `report.xlsx` / `report.csv`;
@@ -137,6 +143,7 @@ Sau đó đếm file trên đĩa: toàn bộ phải ở tên mới và không c�
 - [ ] Chạy kịch bản giao diện trên dữ liệu mẫu, xem qua toàn bộ ảnh chụp.
 - [ ] Thử thủ công theo mục 7: kéo thả, mọi hộp thoại Windows, bộ mẫu, file đang mở trong Excel/Word và file bị sửa sau khi xem trước.
 - [ ] Thử tắt ứng dụng giữa lúc đổi tên một thư mục lớn. Mở lại: lần chạy phải ở trạng thái *Bị gián đoạn* và bị khoá đến khi đối chiếu.
+- [ ] Explorer: select a few files with the mouse, right-click, open them. Try it on Windows 10 and 11.
 - [ ] Cập nhật `docs/06-nhat-ky-phat-trien.md` và phiên bản trong `Cargo.toml`.
 
 ## 6. Ma trận kiểm chứng chức năng
@@ -211,13 +218,17 @@ Official builds come from GitHub Actions, not from a development machine.
 | Icon and version in the exe | Only with `-msvc` | Yes (`crates/srs-app/build.rs`) |
 | Installer | Optional, with Inno Setup 6 | `installer/SmartRenameStudio.iss` |
 
-`.github/workflows/ci.yml` runs on every push: tests, clippy, then a package job that builds the exe
-and the installer and runs `scripts/smoke.ps1`. That script uses the **real** exe and installer:
+`.github/workflows/ci.yml` runs on every push: tests, clippy, a package job that builds the programs
+and the installer, a job that signs them with a throwaway certificate and checks the signatures, and
+`scripts/smoke.ps1`, which uses the **real** programs and installer:
 
 1. open a folder given as an argument, rename 10 photos, check the files on disk;
 2. start the app again and undo the run from History, check that every name is back;
-3. install silently, open a `.srsw` through its file association, rename;
-4. uninstall, check that the program and the association are gone and the journals are not.
+3. move files into folders and undo it, check that the folders are gone;
+4. preview, rename and undo with `srs`;
+5. install silently in Vietnamese, with the Explorer menu and the PATH entry, open a `.srsw` through its file association, rename;
+6. run the menu entry on 100 files through the Windows shell, check that one window lists all 100;
+7. uninstall, check that the program, the association, the menu and the PATH entry are gone and the journals are not.
 
 The runner has no GPU, so the test uses Mesa's software OpenGL. It is not shipped. The window
 pictures are kept as the `screenshots` artifact of each run.
@@ -225,4 +236,22 @@ pictures are kept as the `screenshots` artifact of each run.
 Not covered by CI, still to be tried by hand before a release (section 7): drag and drop, the
 Windows file dialogs, files locked by Excel or Word, real GPU drivers, Windows 10.
 
-`.github/workflows/release.yml` runs when a `v*` tag is pushed. See [CLAUDE.md](../CLAUDE.md) for the steps.
+`.github/workflows/release.yml` runs when a `v*` tag is pushed. See [CLAUDE.md](../CLAUDE.md) for the steps. Signing is off until
+the repository has a certificate ([10 · section 9](10-spec.md)).
+
+## 9. Checking Windows code on Linux
+
+For a quick check before CI. Windows CI stays the reference.
+
+```bash
+sudo apt-get install -y mingw-w64 wine64
+rustup target add x86_64-pc-windows-gnu
+export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc
+cargo clippy --workspace --all-targets --target x86_64-pc-windows-gnu -- -D warnings
+cargo test --workspace --no-run --target x86_64-pc-windows-gnu
+```
+
+- Use the Rust version that CI prints (1.100 at the time of writing). A newer clippy knows more rules (L-41).
+- Run a test program with a clean environment: `env -i HOME=$HOME PATH=$PATH WINEDEBUG=-all wine <test>.exe`.
+- One test fails under Wine only, because Wine cannot create junctions (L-39).
+- `SRS_TEST_FILES=20000 cargo test --release -p srs-cli a_killed_run` repeats the kill-and-recover test at full size.

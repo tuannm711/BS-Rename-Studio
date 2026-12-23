@@ -38,7 +38,7 @@ Dự án chuyển sang **Rust** (phiên bản 4.0) với các mục tiêu:
 | Metadata & mẫu tên | Mẫu tên lấy dữ liệu bên trong file, với giá trị dự phòng và định dạng ngày/số |
 | Ghép Excel/CSV | Mỗi dòng của bảng chỉ ra file nào sẽ có tên gì; ghép theo đường dẫn tương đối, tên file hoặc tên không đuôi |
 
-Có 9 loại quy tắc: Tìm & thay, Thêm tiền tố/hậu tố, Chèn, Xoá ký tự, Hoa/thường, Chuẩn hoá (Unicode, bỏ dấu, gộp khoảng trắng, thay ký tự cấm), Đánh số, Phần mở rộng, Mẫu metadata.
+Có 10 loại quy tắc: Tìm & thay, Thêm tiền tố/hậu tố, Chèn, Xoá ký tự, Hoa/thường, Chuẩn hoá (Unicode, bỏ dấu, gộp khoảng trắng, thay ký tự cấm), Đánh số, Phần mở rộng, Mẫu metadata, Chuyển vào thư mục.
 
 ### 2.3. Xem trước và kiểm tra
 
@@ -67,17 +67,21 @@ Có 9 loại quy tắc: Tìm & thay, Thêm tiền tố/hậu tố, Chèn, Xoá k
 
 ### 2.6. Khác
 
-- **Bộ mẫu**: 14 mẫu có sẵn, yêu thích, lưu quy tắc hiện tại thành mẫu, nhân bản, nhập/xuất JSON.
+- **Bộ mẫu**: 16 mẫu có sẵn, yêu thích, lưu quy tắc hiện tại thành mẫu, nhân bản, nhập/xuất JSON.
 - **Workspace**: lưu/mở tệp `.srsw` (thư mục, quy tắc, cấu hình ghép); có danh sách workspace gần đây; Ctrl+S, Ctrl+O.
 - **Xuất báo cáo** xem trước hoặc kết quả ghép ra CSV (UTF-8 BOM) hoặc XLSX.
 - **Cài đặt**: ngôn ngữ, chủ đề, màu nhấn, mở lại workspace, quét, múi giờ, GPS (tắt mặc định), Unicode, ký tự thay thế, cho phép đổi đuôi, số ngày giữ nhật ký.
 
-## 3. Ngoài phạm vi (có thể phát triển sau)
+### 2.7. Added for v0.1.0
 
-Các đề xuất đã vẽ thêm trên Figma hoặc ghi lại để làm tiếp:
+- **Move into folders** by a template, on the same drive. Undo removes the folders it created, if empty.
+- **Command line** `srs`, sharing the engine, the presets and the history with the app.
+- **Explorer menu** for files and folders; a selection of any size opens one window.
+- **Thumbnails** on the Metadata screen.
+- **Installer** in Vietnamese and English.
 
-- Xem trước ảnh thu nhỏ trong bảng metadata.
-- Quy tắc "di chuyển vào thư mục theo mẫu", ví dụ `{Exif.DateTaken:yyyy}\{Exif.DateTaken:MM}`. Phần này cần mở rộng mô hình an toàn sang thao tác di chuyển.
-- Tích hợp menu chuột phải trong Explorer.
-- Dòng lệnh (CLI) dùng chung `srs-core` để chạy theo lịch.
-- Bộ cài MSI/MSIX có chữ ký số.
+## 3. Out of scope
+
+- Moving between drives. That is a copy followed by a delete, and needs its own safety model.
+- Moving folders.
+- The first level of the Windows 11 context menu, which needs a packaged (MSIX) app.

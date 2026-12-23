@@ -24,8 +24,10 @@ if (-not $Fast) {
     cargo clippy --workspace --all-targets --locked -- -D warnings
     if ($LASTEXITCODE -ne 0) { throw 'Clippy found problems' }
 }
-cargo build --release -p srs-app --locked
+cargo build --release -p srs-app -p srs-cli --locked
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 
-$exe = Join-Path $PSScriptRoot 'target\release\SmartRenameStudio.exe'
-Write-Host "OK: $exe ($([math]::Round((Get-Item $exe).Length / 1MB, 1)) MB)"
+foreach ($name in 'SmartRenameStudio.exe', 'srs.exe') {
+    $exe = Join-Path $PSScriptRoot "target\release\$name"
+    Write-Host "OK: $exe ($([math]::Round((Get-Item $exe).Length / 1MB, 1)) MB)"
+}

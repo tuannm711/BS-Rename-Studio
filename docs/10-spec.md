@@ -1,12 +1,12 @@
 # 10 · Overall specification
 
-What Smart Rename Studio will become after its first public release, as requirements that can be
-built and checked. It turns the ideas in [09-huong-tiep-theo.md](09-huong-tiep-theo.md) into a
+What Smart Rename Studio v0.1.0 does, as requirements that can be built and checked. It turns the ideas in [09-huong-tiep-theo.md](09-huong-tiep-theo.md) into a
 versioned plan; where the two differ, this document wins.
 
-- Written: 23 December 2026, against `main` at `cdf38d2`.
+- Written 23 December 2026. Re-planned the same day: the project owner decided to ship everything
+  below in **one version, v0.1.0**, instead of spreading it over v0.2, v0.3, v0.4 and v1.0.
 - Requirement IDs (`MOV-3`, `CLI-2`…) are stable. Use them in commits and tests.
-- **Must** is required for the version to ship. **Should** may slip to the next version.
+- **Must** is required for the release. **Should** may slip.
 
 ## 1. Where the project stands
 
@@ -20,33 +20,30 @@ from there. "4.0" in documents 01–09 means the code that became v0.1.0.
 
 | Area | State | Evidence |
 |---|---|---|
-| Engine: rules, templates, metadata, mapping, planning, journal, undo, resume, reconcile | Done | 71 core tests; 20,000-file run with a forced kill ([05 §6](05-xay-dung-va-kiem-thu.md)) |
+| Engine: rules, templates, metadata, mapping, planning, journal, undo, resume, reconcile | Done | Core tests; 20,000 files with a forced kill |
 | App: all 12 Figma frames, Vietnamese and English, light and dark | Done | Scripted and manual runs ([05 §6–7](05-xay-dung-va-kiem-thu.md)) |
-| Release work: CI, installer, version information, opening files from the command line | v0.1.0 | §3 |
+| Release work: CI, installer, version information, opening files from the command line | Done | §3 |
+| Shared batch preparation, run lock (`COR`, `LCK`) | Done | `batch.rs`, `lock.rs`, `tests/cli.rs` |
+| Command line (`CLI`) | Done | `crates/srs-cli/tests/cli.rs`, `smoke.ps1` |
+| Move into folders (`MOV`) | Done | `crates/srs-core/tests/moving.rs`, `smoke.ps1` |
+| Explorer menu, one window per selection (`EXP`) | Done | `explorer.rs`, `handover.rs`, `smoke.ps1` with 100 files |
+| Thumbnails (`THB`) | Done | `thumb.rs`, `thumbs.rs` |
+| Installer in Vietnamese (`INS-1`), documented formats (`FMT-1`) | Done | `installer/`, [11-file-formats.md](11-file-formats.md) |
+| Code signing (`SIG`) | Ready, switched off | CI signs with a throwaway certificate; a real one is **needed from the owner** (§9) |
 | `LICENSE` file | **Blocked**: needs the copyright holder's name | §9 |
-| Move into folders, command line, Explorer menu, thumbnails, code signing | Not started | §4–§8 |
 
 ### 1.3. Known limits of v0.1
 
-1. The exe and the installer are not signed, so Windows SmartScreen may warn on first run.
-2. Two copies of the app can run at once. Nothing can be overwritten, but the second copy shows a
-   run that is still in progress in the first as *Interrupted*. Fixed by `LCK-1`.
-3. Files can only be renamed inside their folder.
-4. The installer's own screens are in English.
+1. Until a certificate is configured, the programs are not signed, so Windows SmartScreen may warn on first run.
+2. Files move between folders of the same drive only.
+3. On Windows 11 the Explorer entry is under *Show more options*.
+4. Not covered by automatic tests: §3.1.
 
 ## 2. Release plan
 
-| Version | Theme | Contents | Depends on |
-|---|---|---|---|
-| **v0.1** | First public release | Release pipeline, installer, polish (§3) | – |
-| **v0.2** | Automation | Run lock, shared batch preparation, command line (§4, §5) | v0.1 |
-| **v0.3** | Organise | Move files into folders by template (§6) | v0.2 |
-| **v0.4** | Everyday comfort | Explorer menu, thumbnails (§7, §8) | v0.2 |
-| **v1.0** | Trust | Code signing, Vietnamese installer, journal format frozen (§9) | v0.3, v0.4 |
-
-Why this order: the command line forces batch preparation out of the UI crate and introduces the
-run lock. Moving files and the Explorer menu both need those two pieces. v0.3 and v0.4 are
-independent and can swap.
+One release, **v0.1.0**, with everything in §3 to §9. Later versions start from the owner's next
+requests; nothing is planned yet. The order of work was: batch preparation and run lock first,
+because the command line, moving files and the Explorer menu all build on them.
 
 ### Rules for every version
 
@@ -61,7 +58,7 @@ independent and can swap.
 | `GEN-7` | Must send nothing over the network. |
 | `GEN-8` | Must pass Windows CI on `develop` before merging into `main`; releases come from `main` only. |
 
-## 3. v0.1: first public release
+## 3. Release pipeline
 
 | ID | Requirement | Check |
 |---|---|---|
@@ -76,7 +73,13 @@ independent and can swap.
 | `REL-8` | Must not let a control cover the text on the Settings screen at 1100×680 or larger. | Unit test, CI screenshots |
 | `REL-9` | Must let `build.ps1` work with a MinGW gcc on PATH. | Manual, on such a machine |
 
-## 4. v0.2: shared groundwork
+### 3.1. To try by hand before the tag
+
+No automatic test covers these: drag and drop, the Windows file dialogs, files held open by Excel or
+Word, a real graphics driver, Windows 10, the wizard pages of the installer, the Explorer menu
+clicked with the mouse, scrolling through thousands of real photos on the Metadata screen. Steps: [05 §7](05-xay-dung-va-kiem-thu.md).
+
+## 4. Shared groundwork
 
 ### 4.1. Batch preparation moves into the core
 
@@ -85,7 +88,7 @@ identities and builds the plan. This is engine logic, and a second front end mus
 
 | ID | Requirement |
 |---|---|
-| `COR-1` | Must move that logic to `srs_core::batch::prepare(proposals, snapshot, disk) -> PreparedBatch { request, skipped }`. The app and the command line call the same function. |
+| `COR-1` | Must move that logic to `srs_core::batch::prepare(proposals, snapshot, labels, disk) -> PreparedBatch { request, skipped }`. The app and the command line call the same function. |
 | `COR-2` | Must not change behaviour: existing tests stay as they are, and new core tests cover a locked file, a chain broken by a dropped member, and a file that disappears. |
 | `COR-3` | Must return skipped files with a stable code as well as the two texts, so scripts do not parse sentences. |
 
@@ -100,7 +103,7 @@ identities and builds the plan. This is engine logic, and a second front end mus
 
 **Tests:** two processes start a run together and exactly one proceeds; killing the holder frees the lock.
 
-## 5. v0.2: command line
+## 5. Command line
 
 New crate `crates/srs-cli`, binary `srs.exe`, depending only on `srs-core`. A separate exe is needed
 because the app is a GUI-subsystem program and cannot print to a console properly.
@@ -126,7 +129,7 @@ srs undo RUN_ID [--yes] [--json]
 **Done when:** a CI test runs preview → rename → undo on a temporary folder using the real binary
 and checks files, exit codes and JSON; the user guide has a Task Scheduler example.
 
-## 6. v0.3: move into folders by template
+## 6. Move into folders by template
 
 **Goal.** `{Exif.DateTaken:yyyy}\{Exif.DateTaken:MM}` files a photo under `2024\05\`, with the same
 preview, safety and undo as a rename.
@@ -141,19 +144,19 @@ preview, safety and undo as a rename.
 | `MOV-4` | Must validate every folder level with `names::validate_component`, and reject `.`, `..`, absolute paths, drive letters and empty levels with `BAD_FOLDER`. |
 | `MOV-5` | Must reject a destination on another volume with `OTHER_VOLUME` in the preview. Copy-and-delete needs a different safety model and is out of scope. |
 | `MOV-6` | Must reject a destination that passes through a symbolic link or junction with `LINK_IN_PATH`, and check again just before executing. |
-| `MOV-7` | Must follow the template rule's policy for missing metadata: error, skip the file, or use the fallback. |
+| `MOV-7` | Must follow the template rule's policy for missing metadata: error, skip the file, or leave it in its folder with a warning. |
 | `MOV-8` | Must move files only. Combining the rule with "Rename folders too" is an error on the folder rows. |
 | `MOV-9` | Must show the destination folder in the preview table, the review screen, reports and history, and list the folders that will be created. |
 
 ### 6.2. Engine changes
 
-| Where | Today | Change |
+| Where | Before | Change |
 |---|---|---|
 | `plan::Proposal` | `target()` is always in the same parent | Add `dest_dir: Option<PathBuf>`; `target()` uses it |
 | `plan::validate` | One name component | `MOV-4` to `MOV-6`. Duplicate and occupied checks already use full paths, so they work across folders |
 | `plan::build_plan` | Finds chains and cycles inside one parent folder | Find them over the whole batch, by full path. A temporary name sits in the **source** folder |
-| `plan::StepKind` | `Direct`, `ToTemp`, `FromTemp` | Add `MakeDir`, placed in the first unit that needs the folder |
-| `exec` | Rolls back renames | Rolling back `MakeDir` removes the folder only if it is empty |
+| `plan::StepKind` | `Direct`, `ToTemp`, `FromTemp` | Add `MakeDir` and `RemoveDir`, in folder units of their own, placed just before the first unit that needs them |
+| `exec` | Rolls back renames | A folder that ends up unused, because its files failed or were skipped, is removed at the end of the run if it is empty |
 | `history::inspect` | Compares file identities | For `MakeDir`: folder present is `Done`, absent is `NotDone` |
 | `history::prepare_undo` | Rebuilds the old **name** in the current folder | Must restore the full original path, then remove folders per `MOV-11` |
 
@@ -162,31 +165,31 @@ preview, safety and undo as a rename.
 | `MOV-10` | Must create folders one level at a time, each as its own journalled step. `AlreadyExists` counts as success but is recorded as *not created by this run*. |
 | `MOV-11` | Must, on undo, remove a folder only if this run created it **and** it is empty, deepest first. A folder that now holds anything else stays and is listed in the result. |
 | `MOV-12` | Must recreate a missing original folder on undo as a journalled step. |
-| `MOV-13` | Must write `schema_version: 2` in the journal header. A missing field means version 1 (v0.1 and v0.2). |
+| `MOV-13` | Must write `schema_version: 2` in the journal header. A missing field means version 1 (development builds). |
 
 **Tests:** two folders aiming at one target; a cycle across folders; missing metadata under each
 policy; a value containing `\` or `..`; a kill between creating the folder and moving the file;
-undo with a foreign file in a created folder; a v0.1 journal fixture; 20,000 files with a forced kill.
+undo with a foreign file in a created folder; a version 1 journal fixture; 20,000 files with a forced kill.
 
-**Before coding:** design the rule editor and preview column in Figma. **After:** update documents 01, 03, 04 and 08.
+**Still open:** the rule editor and the folder column are not in the Figma file yet; the app is ahead of the design there.
 
-## 7. v0.4: Explorer menu
+## 7. Explorer menu
 
 | ID | Requirement |
 |---|---|
 | `EXP-1` | Must add "Đổi tên bằng Smart Rename Studio" / "Rename with Smart Rename Studio" for files and folders under `HKCU\Software\Classes`. On Windows 11 it appears under *Show more options*; the top-level menu needs a packaged identity and is out of scope. |
 | `EXP-2` | Must be an installer task and a switch in Settings. The portable exe registers its current path, and Settings offers a repair if the exe has moved. |
-| `EXP-3` | Must open **one** window for a multi-file selection. Explorer starts one process per file, so the first becomes the owner (named mutex) and later ones hand over their paths through a named pipe and exit. |
+| `EXP-3` | Must open **one** window for a multi-file selection. Explorer starts one process per file: the first creates a named pipe and opens the window, later ones hand their path over through it and exit. Only one process can create the pipe, so it is the lock as well; no mutex is needed. |
 | `EXP-4` | Must limit the pipe to the current user and accept only paths, never commands. |
-| `EXP-5` | Must add the received files to the window if it was opened this way and has not been edited, and otherwise ask before mixing them into the current work. |
+| `EXP-5` | Must add the received files to the window if it is empty, or was opened this way and has not been edited, and otherwise ask before mixing them into the current work. |
 | `EXP-6` | Must remove every menu entry on uninstall. |
 
 **Done when:** selecting 100 files opens one window with exactly 100 files, and uninstalling leaves no registry key.
 
-**Risk:** Explorer hides classic menu entries above 15 selected items unless `MultiSelectModel` is
-`Player`. Test this on Windows 10 and 11 before building the rest.
+Explorer hides classic menu entries above 15 selected items unless `MultiSelectModel` is `Player`.
+CI runs the registered entry on 100 files through the Windows shell.
 
-## 8. v0.4: thumbnails on the Metadata screen
+## 8. Thumbnails on the Metadata screen
 
 | ID | Requirement |
 |---|---|
@@ -199,22 +202,30 @@ undo with a foreign file in a created folder; a v0.1 journal fixture; 20,000 fil
 
 **Done when:** scrolling through 20,000 photos stays smooth and memory stops growing after the cache fills.
 
-## 9. v1.0: trust
+## 9. Trust
 
 | ID | Requirement |
 |---|---|
 | `SIG-1` | Must sign the exe and the installer in `release.yml`, with the key in GitHub Secrets or a cloud signing service, never in the repository. |
 | `SIG-2` | Must timestamp signatures so they stay valid after the certificate expires. |
 | `SIG-3` | Must fail the release if a file is unsigned. |
-| `INS-1` | Must offer the installer in Vietnamese. Inno Setup does not ship that translation, so it has to be written or a community file reviewed. |
-| `FMT-1` | Must document the journal, preset and workspace formats and keep them compatible through 1.x. |
+| `INS-1` | Must offer the installer in Vietnamese. Inno Setup does not ship that translation; `installer/Vietnamese.isl` is the community file from its source repository, checked against the English messages. |
+| `FMT-1` | Must document the journal, preset and workspace formats and keep reading them in later versions. See [11-file-formats.md](11-file-formats.md). |
+
+### Switching signing on
+
+Add two secrets to the GitHub repository (*Settings → Secrets and variables → Actions*):
+`SIGN_PFX_BASE64`, the certificate with its key as a `.pfx` file in Base64, and `SIGN_PFX_PASSWORD`.
+From then on each release signs both programs, the installer and the uninstaller, and fails if one is
+not signed. Certificates sold today usually keep the key in the vendor's cloud or on a token
+instead of a file; then only the `signtool` call in `scripts/sign.ps1` changes.
 
 ### Decisions for the project owner
 
 | Decision | Blocks |
 |---|---|
-| Name of the copyright holder for `LICENSE` (README and `Cargo.toml` already say MIT) | Clear terms for anyone using the code; best before v0.2 |
-| Buy a certificate or a signing service | v1.0 |
+| Name of the copyright holder for `LICENSE` (README and `Cargo.toml` already say MIT) | Clear terms for anyone using the code; best before the release |
+| Buy a certificate or a signing service | Signed programs; the release works without |
 | Keep `src_v3.19/` in the public repository | Nothing; it can be moved to a branch at any time |
 
 ## 10. Out of scope
