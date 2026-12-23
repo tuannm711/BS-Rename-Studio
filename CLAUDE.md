@@ -31,3 +31,4 @@ Smart Rename Studio: a Windows batch file renamer in Rust. `crates/srs-core` is 
 1. On `develop`: set the version in `Cargo.toml`, update `CHANGELOG.md`, wait for green CI.
 2. Merge `develop` into `main`, wait for green CI on `main`.
 3. Tag that `main` commit `vX.Y.Z`. `release.yml` rebuilds, retests and publishes the release.
+   Cloud sessions cannot push tags (L-34), so this step needs the owner.
