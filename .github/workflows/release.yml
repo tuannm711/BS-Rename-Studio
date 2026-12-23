@@ -45,4 +45,11 @@ jobs:
           version=${GITHUB_REF_NAME#v}
           awk -v v="$version" '/^## /{on = index($0, "[" v "]")>0; next} on' CHANGELOG.md > notes.md
           [ -s notes.md ] || { echo "::error::CHANGELOG.md has no entry for $version"; exit 1; }
-          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "Smart Rename Studio $GITHUB_REF_NAME" --notes-file notes.md
+          title="Smart Rename Studio $GITHUB_REF_NAME"
+          # A tag made on GitHub's "Draft a new release" page already has a release: fill it in.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$title" --notes-file notes.md
+          fi
