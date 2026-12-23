@@ -362,6 +362,8 @@ pub struct App {
     pub exec: Option<ExecState>,
     pub dialog: Option<Dialog>,
     pub incoming: IncomingUi,
+    /// Created on the first visit to the Metadata screen.
+    pub thumbs: Option<crate::thumbs::Thumbs>,
     pub explorer: crate::explorer::State,
     toast: Option<(String, Tone, Instant)>,
     pub last_report: Option<String>,
@@ -414,6 +416,7 @@ impl App {
             exec: None,
             dialog: None,
             incoming: IncomingUi::default(),
+            thumbs: None,
             explorer: crate::explorer::State::Off,
             toast: None,
             last_report: None,

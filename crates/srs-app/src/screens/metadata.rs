@@ -5,7 +5,8 @@ use super::rule_edit;
 use crate::app::{central_frame, side_frame, App, Screen};
 use crate::i18n::{num, tr, trs};
 use crate::theme::{self, ic, pal, Tone};
-use eframe::egui::{self, Align, Layout, Margin, RichText, Sense};
+use crate::thumbs::Thumbs;
+use eframe::egui::{self, vec2, Align, Layout, Margin, RichText, Sense};
 use egui_extras::{Column, TableBuilder};
 use srs_core::metadata::ReadStatus;
 use srs_core::rules::{Compiled, FileCtx, Outcome, Rule, RuleKind};
@@ -87,6 +88,11 @@ impl App {
                 return;
             }
             let h = ui.available_height();
+            if self.s.thumbnails {
+                self.thumbs.get_or_insert_with(|| Thumbs::new(ctx)).begin(ctx);
+            } else {
+                self.thumbs = None;
+            }
             ui.columns(2, |cols| {
                 theme::card().inner_margin(Margin::same(6)).show(&mut cols[0], |ui| {
                     ui.set_height(h - 14.0);
@@ -99,6 +105,9 @@ impl App {
                     self.meta_fields(ui);
                 });
             });
+            if let Some(t) = &mut self.thumbs {
+                t.end();
+            }
         });
     }
 
@@ -122,7 +131,21 @@ impl App {
                     let f = &files[idx[row.index()]];
                     row.set_selected(self.selected_file == Some(f.id));
                     row.col(|ui| {
-                        ui.label(theme::icon(crate::app::kind_icon(f.kind), 13.0, p.text3));
+                        match self.thumbs.as_mut().and_then(|t| t.get(f)) {
+                            Some(t) => {
+                                // same width for every shape, so the names line up
+                                let (r, resp) = ui.allocate_exact_size(vec2(38.0, 28.0), Sense::hover());
+                                let size = t.size_vec2();
+                                let size = size * (r.width() / size.x).min(r.height() / size.y);
+                                egui::Image::new(&t).corner_radius(3).paint_at(ui, egui::Rect::from_center_size(r.center(), size));
+                                resp.on_hover_ui(|ui| {
+                                    ui.image(&t);
+                                });
+                            }
+                            None => {
+                                ui.label(theme::icon(crate::app::kind_icon(f.kind), 13.0, p.text3));
+                            }
+                        }
                         ui.add(egui::Label::new(RichText::new(f.name()).color(p.text)).truncate());
                     });
                     row.col(|ui| match self.ws.meta.get(&f.id) {
@@ -157,7 +180,14 @@ impl App {
         let Some(m) = self.ws.meta.get(&id).cloned() else { return };
         ui.horizontal(|ui| {
             let (bg, fg) = theme::tile(2);
-            theme::soft_card(bg).inner_margin(Margin::same(7)).show(ui, |ui| ui.label(theme::icon(crate::app::kind_icon(f.kind), 15.0, fg)));
+            match self.thumbs.as_mut().and_then(|t| t.get(&f)) {
+                Some(t) => {
+                    ui.add(egui::Image::new(&t).fit_to_exact_size(vec2(120.0, 90.0)).corner_radius(6));
+                }
+                None => {
+                    theme::soft_card(bg).inner_margin(Margin::same(7)).show(ui, |ui| ui.label(theme::icon(crate::app::kind_icon(f.kind), 15.0, fg)));
+                }
+            }
             ui.vertical(|ui| {
                 ui.add(egui::Label::new(theme::semi(f.name()).size(15.0)).truncate());
                 ui.label(theme::muted(format!("{} · {} · {}", if crate::i18n::is_en() { f.kind.label_en() } else { f.kind.label_vi() }, crate::i18n::bytes(f.size), m.parser)));
@@ -181,9 +211,9 @@ impl App {
             .id_salt("meta_fields")
             .sense(Sense::click())
             .cell_layout(Layout::left_to_right(Align::Center))
-            .column(Column::initial(160.0).clip(true))
+            .column(Column::initial(140.0).clip(true))
             .column(Column::remainder().clip(true))
-            .column(Column::initial(120.0).clip(true))
+            .column(Column::initial(84.0).clip(true))
             .header(28.0, |mut h| {
                 h.col(|ui| theme::caption(ui, tr("Trường", "Field")));
                 h.col(|ui| theme::caption(ui, tr("Giá trị", "Value")));

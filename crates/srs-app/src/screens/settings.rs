@@ -157,6 +157,9 @@ impl App {
                         row(ui, tr("Đọc toạ độ GPS trong ảnh", "Read GPS coordinates"), tr("Tắt mặc định để bảo vệ quyền riêng tư.", "Off by default for privacy."), |ui| {
                             theme::toggle(ui, &mut s.allow_gps);
                         });
+                        row(ui, tr("Ảnh thu nhỏ", "Thumbnails"), tr("Cho JPEG và PNG, ở màn hình Metadata.", "For JPEG and PNG, on the Metadata screen."), |ui| {
+                            theme::toggle(ui, &mut s.thumbnails);
+                        });
                     });
                     section(&mut cols[1], 4, ic::SHIELD, tr("Tên file & an toàn", "Names & safety"), |ui| {
                         row(ui, tr("Chuẩn Unicode mặc định", "Default Unicode form"), "", |ui| {

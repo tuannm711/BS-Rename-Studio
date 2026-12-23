@@ -9,6 +9,7 @@ mod jobs;
 mod screens;
 mod shot;
 mod theme;
+mod thumbs;
 
 use eframe::egui;
 

@@ -41,6 +41,7 @@ pub mod rules;
 pub mod scan;
 pub mod settings;
 pub mod template;
+pub mod thumb;
 pub mod workspace;
 
 /// Application data folder (`%APPDATA%\SmartRename`), created on demand.

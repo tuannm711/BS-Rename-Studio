@@ -20,6 +20,7 @@ encoding_rs = "0.8"
 calamine = { version = "0.31", features = ["dates"] }
 rust_xlsxwriter = { version = "0.80", default-features = false }
 imagesize = "0.13"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 rayon = "1"
 
 [target.'cfg(windows)'.dependencies]

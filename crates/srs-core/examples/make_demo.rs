@@ -3,6 +3,7 @@
 //! JPEGs carry real EXIF (date taken, camera), plus text files, a CSV mapping
 //! table and names that exercise Unicode and case-only changes.
 
+use srs_core::testdata::{photo, Photo};
 use std::path::PathBuf;
 
 fn main() {
@@ -15,7 +16,16 @@ fn main() {
         for i in 1..=5 {
             let n = if di == 0 { format!("IMG_{:04}.JPG", i) } else { format!("IMG_{:04}.jpg", 100 + i) };
             let time = format!("{date} {:02}:{:02}:00", 8 + i, 10 * i);
-            std::fs::write(dir.join(n), srs_core::testdata::jpeg_with_exif(&time, make, model)).unwrap();
+            std::fs::write(dir.join(n), photo(&Photo {
+                size: if i % 2 == 0 { (480, 720) } else { (720, 480) },
+                left: [(40 * i) as u8, 90 + 60 * di as u8, 160],
+                right: [220, (45 * i) as u8, 80],
+                preview: (i == 5).then_some([240, 180, 60]),
+                date_taken: &time,
+                make,
+                model,
+                ..Default::default()
+            })).unwrap();
         }
     }
     std::fs::write(base.join("Ảnh bìa  Đường phố.png"), b"\x89PNG\r\n\x1a\n").unwrap();
