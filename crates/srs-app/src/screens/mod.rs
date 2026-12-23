@@ -102,7 +102,7 @@ impl App {
                         ] {
                             ui.horizontal(|ui| {
                                 let (bg, fg) = theme::tile(t);
-                                theme::soft_card(bg).inner_margin(egui::Margin::same(6)).show(ui, |ui| ui.label(theme::icon(g, 13.0, fg)));
+                                theme::icon_tile(ui, bg, fg, g, 28.0);
                                 ui.add(egui::Label::new(RichText::new(tr(vi, en)).size(13.0).color(p.text2)).wrap());
                             });
                         }

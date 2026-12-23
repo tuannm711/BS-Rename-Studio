@@ -92,7 +92,7 @@ impl App {
     fn busy(&self, step: &str) -> bool {
         // `files=100` waits for that many files
         let waiting = step.strip_prefix("files=").and_then(|n| n.parse().ok()).is_some_and(|n: usize| self.ws.files.len() < n);
-        waiting || self.scanning.is_some() || self.exec.is_some() || (self.meta_total > 0 && self.meta_done < self.meta_total) || !self.preview_fresh() || self.hist.loading || self.hist.preparing || self.map.loading
+        waiting || self.scanning.is_some() || self.exec.is_some() || (self.meta_total > 0 && self.meta_done < self.meta_total) || !self.preview_fresh() || self.hist.loading || self.hist.preparing || self.map.loading || self.update.checking || self.update.job.is_some()
     }
 
     /// `click@x:y`, `rclick@x:y` (logical points inside the window) and
@@ -278,6 +278,9 @@ impl App {
                     self.request_undo(run, true);
                 }
             }
+            // Needs SRS_UPDATE_URL. The app is replaced and closes; the plan ends here.
+            "update" => self.start_update(),
+            "askupdate" => self.request_update(),
             "close" => self.dialog = None,
             "dark" => self.s.theme = srs_core::settings::Theme::Dark,
             "light" => self.s.theme = srs_core::settings::Theme::Light,
@@ -322,8 +325,10 @@ impl App {
             plan.applied = true;
         }
         plan.frames += 1;
-        // `runlive` captures the progress dialog while the run is still going.
-        let live = plan.steps.get(plan.idx).is_some_and(|s| s == "runlive") && self.exec.is_some() && plan.frames > 60;
+        // `runlive` and `update` capture the progress dialog while the work is still going,
+        // but `update` as the last step runs to its end: the plan closes the app.
+        let step = plan.steps.get(plan.idx).map(String::as_str);
+        let live = plan.frames > 60 && (step == Some("runlive") && self.exec.is_some() || step == Some("update") && self.update.job.is_some() && plan.idx + 1 < plan.steps.len());
         if !plan.requested && plan.frames > 25 && plan.inject.is_empty() && (live || !self.busy(&plan.steps[plan.idx])) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
             plan.requested = true;

@@ -20,6 +20,8 @@ and can undo every run.
 - **Explorer menu**: right-click files or folders and choose *Rename with Smart Rename Studio*. Any number of files opens one window.
 - **Command line** `srs`: preview, rename, history and undo for scripts and Task Scheduler, with JSON output. Runs share their history with the app.
 - **Thumbnails** of JPEG and PNG photos on the Metadata screen.
+- **One-click update**: the app tells you when a newer version is on GitHub. *Update* downloads it, checks its SHA-256, installs it and opens it again; nothing is installed without your click. Works for the installed and the portable version, and can be switched off in Settings.
+- **Its own title bar**: minimise, maximise and close match the theme, light or dark. Snapping and the Windows shortcuts still work.
 - 16 built-in presets, `.srsw` workspaces, Vietnamese and English, light and dark themes.
 
 ### Downloads
@@ -37,5 +39,6 @@ and can undo every run.
 - The files are **not code-signed** yet, so Windows SmartScreen may warn the first time. Compare the checksum before you choose *Run anyway*.
 - Settings, presets and journals are in `%APPDATA%\SmartRename`. Uninstalling leaves them there, so past runs can still be undone after reinstalling.
 - Only one run changes files at a time. A second window or `srs` waits its turn and says so.
+- The only thing the app does on the network is to ask GitHub for the latest version number, and to download it when you click *Update*. Your files and their names never leave the computer.
 - Files move between folders of the same drive only.
 - On Windows 11 the Explorer entry is under *Show more options*.

@@ -21,6 +21,7 @@ Phần mềm đổi tên file hàng loạt cho Windows, an toàn trước hết:
 | Chuyển vào thư mục | Xếp file vào thư mục con theo mẫu, ví dụ `{Exif.DateTaken:yyyy}\{Exif.DateTaken:MM}`; hoàn tác trả file về chỗ cũ và xoá thư mục đã tạo nếu còn trống |
 | Menu chuột phải | Chọn file trong Explorer rồi đổi tên; chọn bao nhiêu file cũng chỉ mở một cửa sổ |
 | Dòng lệnh `srs` | Xem trước, đổi tên, hoàn tác từ PowerShell hoặc Task Scheduler, có đầu ra JSON |
+| Cập nhật một chạm | Báo khi GitHub có bản mới; bấm “Cập nhật” là tải, đối chiếu SHA-256, cài rồi mở lại. Không tự cài, tắt được trong Cài đặt |
 | Bộ mẫu | 16 mẫu có sẵn, lưu/nhập/xuất mẫu của bạn (JSON) |
 | Cài đặt | Tiếng Việt/English, Sáng/Tối/Theo Windows, 5 màu nhấn, múi giờ, Unicode… |
 

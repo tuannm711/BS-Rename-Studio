@@ -48,6 +48,8 @@ pub struct Settings {
     pub thumbnails: bool,
     pub allow_ext_change: bool,
     pub journal_days: u32,
+    /// Ask GitHub for a newer version when the app starts.
+    pub check_updates: bool,
     pub last_workspace: Option<PathBuf>,
     pub recent: Vec<RecentWorkspace>,
     pub favorites: Vec<String>,
@@ -71,6 +73,7 @@ impl Default for Settings {
             thumbnails: true,
             allow_ext_change: false,
             journal_days: 90,
+            check_updates: true,
             last_workspace: None,
             recent: Vec::new(),
             favorites: Vec::new(),

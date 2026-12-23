@@ -73,6 +73,8 @@ Root: HKA; Subkey: "Software\Classes\SmartRenameStudio.Workspace\shell\open\comm
 [Run]
 Filename: "{app}\{#AppExe}"; Parameters: "--register-menu {language}"; Tasks: explorermenu
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,Smart Rename Studio}"; Flags: nowait postinstall skipifsilent
+; The app updates itself with /SILENT /RELAUNCH=1 (crates/srs-app/src/update.rs).
+Filename: "{app}\{#AppExe}"; Parameters: "--after-update"; Flags: nowait; Check: Relaunch
 
 ; There is deliberately no [UninstallDelete]: %APPDATA%\SmartRename holds the
 ; journals needed to undo past runs, so uninstalling must leave it alone.
@@ -82,6 +84,11 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,Smart Rename Studio
 Filename: "{app}\{#AppExe}"; Parameters: "--unregister-menu"; RunOnceId: "ExplorerMenu"
 
 [Code]
+function Relaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
+
 { Take the program folder out of the user's PATH, and put it at the end if wanted. }
 procedure SetPath(Wanted: Boolean);
 var

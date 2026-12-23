@@ -162,6 +162,8 @@ process opens its own window, so a file is never dropped silently.
 | `i18n.rs` | Định dạng số; `tr(vi, en)` nằm ở `srs_core::lang` |
 | `explorer.rs` | Registers the right-click menu in `HKCU` |
 | `handover.rs` | Named pipe that gathers one selection in one window |
+| `titlebar.rs` | The window's own title bar: moving, resizing, minimise, maximise, close |
+| `update.rs` | One-click update: version check, download, SHA-256, installer or exchange of the exe. WinHTTP and BCrypt of Windows, no library |
 | `thumbs.rs` | Two worker threads and a cache of 256 thumbnails |
 | `screens/*` | Mỗi màn hình một file, cộng `dialogs.rs` và `rule_edit.rs` |
 | `shot.rs` | Kịch bản chạy giao diện tự động và chụp ảnh (chỉ bật khi có biến môi trường) |
@@ -179,7 +181,8 @@ process opens its own window, so a file is never dropped silently.
 | `settings.json` | Cài đặt (ghi nguyên tử) |
 | `presets\*.json` | Mẫu của người dùng (`schema_version` = 1) |
 | `journal\run-YYYYMMDD-HHMMSS-xxxx.jsonl` | Một tệp cho mỗi lần chạy |
-| `journal\.lock` | Held while a run changes files |
+| `journal\.lock` | Held while a run changes files, or while an update is being installed |
+| `update\` | The downloaded installer; removed by the next start |
 
 Formats: [11-file-formats.md](11-file-formats.md).
 

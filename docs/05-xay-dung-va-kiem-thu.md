@@ -60,6 +60,7 @@ Kết quả là `target\release\SmartRenameStudio.exe`, khoảng 12 MB, và `tar
 | batch, lock, journal, thumb | final check, one run at a time, old and newer formats, broken pictures |
 | `srs-cli` | real `srs` processes: preview → rename → undo, exit codes, JSON, two runs at once, recovery after a kill |
 | `srs-app`: explorer, handover, thumbs | menu registration, 100 paths gathered in one window (Windows only), thumbnail cache |
+| `srs-app`: update | which releases are offered, sums, redirects, cut and changed downloads against a small local server, exchange of the exe and its undo |
 | `srs-app` (giao diện) | định dạng số/i18n; `theme::click_card` — nút trong thẻ nhận click của chính nó, chỗ trống của thẻ thì chọn thẻ (chạy egui headless, bơm sự kiện chuột thật); `AdvUi::duplicate` giữ trạng thái bật/tắt và đặt bản sao ngay sau bản gốc |
 
 ## 4. Kiểm thử giao diện tự động (chạy app thật)
@@ -74,6 +75,7 @@ Kết quả là `target\release\SmartRenameStudio.exe`, khoảng 12 MB, và `tar
 | `SRS_MAP` | Tệp Excel/CSV nạp ở bước `mapping` |
 | `SRS_SHOT_DIR` | Nơi lưu ảnh `NN-<bước>.png` |
 | `SRS_SHOTS` | Các bước, cách nhau bằng dấu phẩy |
+| `SRS_UPDATE_URL` | Stand-in for GitHub, `http://127.0.0.1:<port>` only: serves `/latest` and `/download/vX.Y.Z/<file>`. Without it, scripted runs do not check for updates |
 
 Các bước có sẵn:
 
@@ -92,6 +94,7 @@ Các bước có sẵn:
 - **Giao diện:** `dark`, `light`, `en`, `vi`.
 - **Khác:** `savews`, `openws`, `clear`.
 - **New in v0.1:** `movedemo` (into folders, with the default template), `explorer` (the Windows Explorer section in Settings), `files=N` (wait until N files are listed).
+- **Update** (needs `SRS_UPDATE_URL`): `askupdate` (click *Update* in the sidebar), `update` (install without asking; as the last step the app is really replaced and opened again).
 - **Tiến trình:** `runlive` (đổi tên và chụp **trong lúc** đang chạy), `stop` (bấm "Dừng sau mục hiện tại").
 - **Xuất/nhập** (gọi đúng hàm mà nút gọi, chỉ thay hộp thoại bằng đường dẫn trong `SRS_SHOT_DIR`):
   - `exportxlsx`, `exportcsv`: xuất báo cáo → `report.xlsx` / `report.csv`;
@@ -228,7 +231,8 @@ and the installer, a job that signs them with a throwaway certificate and checks
 4. preview, rename and undo with `srs`;
 5. install silently in Vietnamese, with the Explorer menu and the PATH entry, open a `.srsw` through its file association, rename;
 6. run the menu entry on 100 files through the Windows shell, check that one window lists all 100;
-7. uninstall, check that the program, the association, the menu and the PATH entry are gone and the journals are not.
+7. update the portable and the installed app from a stand-in for GitHub, check that the new files are in place, the app is open again and the Explorer menu is kept;
+8. uninstall, check that the program, the association, the menu and the PATH entry are gone and the journals are not.
 
 The runner has no GPU, so the test uses Mesa's software OpenGL. It is not shipped. The window
 pictures are kept as the `screenshots` artifact of each run.

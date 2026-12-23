@@ -10,6 +10,8 @@ mod screens;
 mod shot;
 mod theme;
 mod thumbs;
+mod titlebar;
+mod update;
 
 use eframe::egui;
 
@@ -53,6 +55,14 @@ fn main() -> eframe::Result<()> {
     if let Some(r) = menu {
         std::process::exit(r.is_err() as i32);
     }
+    let updated = first == update::ARG;
+    if updated {
+        if let Some(pid) = args.get(1).and_then(|p| p.to_string_lossy().parse().ok()) {
+            update::wait_for(pid);
+        }
+        args.clear();
+    }
+    update::clean_up(updated);
     let from_menu = first == explorer::MENU_ARG;
     if from_menu {
         args.remove(0);
@@ -67,12 +77,13 @@ fn main() -> eframe::Result<()> {
     } else {
         handover::own()
     };
-    let start = app::Start { paths, from_menu, listener };
+    let start = app::Start { paths, from_menu, listener, updated };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Smart Rename Studio")
-            .with_inner_size([1440.0, 900.0])
-            .with_min_inner_size([1100.0, 680.0])
+            .with_decorations(false) // see titlebar.rs
+            .with_inner_size([1440.0, 900.0 + titlebar::HEIGHT])
+            .with_min_inner_size([1100.0, 680.0 + titlebar::HEIGHT])
             .with_drag_and_drop(true)
             .with_icon(icon()),
         centered: true,
