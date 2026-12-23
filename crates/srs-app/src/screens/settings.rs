@@ -32,20 +32,24 @@ fn row(ui: &mut egui::Ui, title: &str, sub: &str, add: impl FnOnce(&mut egui::Ui
     let id = ui.id().with(("setting-control-width", title));
     let known: Option<f32> = ui.data(|d| d.get_temp(id));
     let full = ui.available_width();
-    let beside = full - known.unwrap_or(200.0) - 16.0;
+    let beside = full - known.unwrap_or(0.0) - 16.0;
     let controls = egui::Layout::right_to_left(egui::Align::Center);
+    let add = |ui: &mut egui::Ui| {
+        add(ui);
+        ui.min_rect()
+    };
     let rects = if beside >= MIN_TEXT_WIDTH {
         ui.horizontal(|ui| {
             let t = text(ui, beside);
-            (t, ui.with_layout(controls, add).response.rect)
+            (t, ui.with_layout(controls, add).inner)
         })
         .inner
     } else {
         let t = text(ui, full);
-        (t, ui.allocate_ui_with_layout(vec2(full, 28.0), controls, add).response.rect)
+        (t, ui.allocate_ui_with_layout(vec2(full, 28.0), controls, add).inner)
     };
     let width = rects.1.width();
-    if beside >= MIN_TEXT_WIDTH && known.is_none_or(|k| (k - width).abs() > 0.5) {
+    if known.is_none_or(|k| (k - width).abs() > 0.5) {
         ui.data_mut(|d| d.insert_temp(id, width));
         ui.ctx().request_discard("setting control width changed");
     }
@@ -197,9 +201,10 @@ mod tests {
                 theme::install_fonts(&ctx);
                 let mut rects = None;
                 for _ in 0..3 {
-                    let _ = ctx.run(Default::default(), |ctx| {
-                        egui::CentralPanel::default().show(ctx, |ui| {
-                            ui.set_width(width);
+                    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(width, 600.0));
+                    let _ = ctx.run(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ctx| {
+                        egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| {
+                            assert_eq!(ui.available_width(), width);
                             rects = Some(row(ui, "Ngày giờ có múi giờ", "Ngày không có múi giờ luôn giữ nguyên như đã ghi và được đánh dấu “không rõ múi giờ”.", |ui| {
                                 ui.allocate_exact_size(vec2(control, 28.0), Sense::click());
                             }));
@@ -209,7 +214,10 @@ mod tests {
                 let (text, ctl) = rects.unwrap();
                 assert!(!text.shrink(0.5).intersects(ctl.shrink(0.5)), "width {width}, control {control}: {text:?} vs {ctl:?}");
                 assert!(text.width() >= MIN_TEXT_WIDTH - 0.5, "width {width}, control {control}: text only {}", text.width());
-                assert!(ctl.width() >= control - 0.5, "control squeezed: {ctl:?}");
+                assert!((ctl.width() - control).abs() < 0.5, "width {width}: control {control} measured as {}", ctl.width());
+                // Side by side whenever there is room, on its own line otherwise.
+                let beside = ctl.top() < text.bottom();
+                assert_eq!(beside, width - control - 16.0 >= MIN_TEXT_WIDTH, "width {width}, control {control}: {text:?} {ctl:?}");
             }
         }
     }

@@ -168,10 +168,15 @@ New entries are in English (project rule 2).
 
 ### L-30 · A fixed width reserved for a control
 - **Problem:** on the Settings screen, "As recorded / Local / UTC" covered the description next to it. The row always kept 200 px for the control, and three buttons are wider.
-- **Fix:** `row` measures the control and gives the text what is left; when that is under 160 px the control moves to its own line. A test runs the row at several widths and checks that the two never overlap.
-- **Lesson:** do not guess the width of translated text. Measure it, and test the layout at the smallest window size.
+- **Fix:** `row` measures the control and gives the text what is left; when that is under 160 px the control moves to its own line. A test runs the row at several widths and checks that the two never overlap. The first version of the fix still started from the 200 px guess, so in a narrow window even small switches moved to their own line; the overlap test passed, and only a screenshot at 1100×680 showed it. The test now also checks *when* the control moves.
+- **Lesson:** do not guess the width of translated text. Measure it, and look at the screen at the smallest window size: a test that only checks for the old bug does not notice a new one.
 
 ### L-31 · The app does not build on Linux as is
 - **Problem:** `cargo test -p srs-app` fails in `winit` on Linux with "platform not supported", because eframe's `x11` and `wayland` features are off.
 - **Fix:** add `--features eframe/x11` on the command line. `Cargo.toml` stays as it is, since users only get Windows builds.
 - **Lesson:** a cloud session can check layout and logic on Linux, but only Windows CI counts as proof.
+
+### L-32 · A layout test that could not fail
+- **Problem:** the first test for L-30 passed for every width, including with a broken `row`. `ui.set_width` does not narrow a panel, so every case ran in a panel almost 10,000 px wide.
+- **Fix:** give egui a real `screen_rect`, and assert the available width inside the test.
+- **Lesson:** see a new test fail before trusting it: run it against the old code, and assert that its setup is what you think it is.
