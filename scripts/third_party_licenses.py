@@ -32,7 +32,7 @@ def linked_packages():
     meta = json.loads(subprocess.check_output(cmd))
     packages = {p["id"]: p for p in meta["packages"]}
     nodes = {n["id"]: n for n in meta["resolve"]["nodes"]}
-    todo = [i for i, p in packages.items() if p["name"] == "srs-app"]
+    todo = [i for i, p in packages.items() if p["name"] in ("srs-app", "srs-cli")]
     seen = set()
     while todo:
         i = todo.pop()

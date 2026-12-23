@@ -11,6 +11,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $Setup = (Resolve-Path (Join-Path $Dist '*-setup.exe')).Path
+$srs = (Resolve-Path (Join-Path $Dist 'srs-*.exe')).Path
 $portable = (Resolve-Path (Join-Path $Dist '*-portable.exe')).Path
 $Shots = (New-Item -ItemType Directory $Shots -Force).FullName
 if ($OpenGL) { $OpenGL = (Resolve-Path $OpenGL).Path }
@@ -35,13 +36,13 @@ function Show-Desktop($name) {
     $bmp.Save((Join-Path $Shots "failed-$name.png"))
 }
 
-# Start $file (exe or associated document), let it play $steps, wait for it to close.
+# Start $file (exe, associated document or a script that starts it), let it play $steps, wait for it to close.
 function Play($name, $file, $arguments, $steps) {
     $env:SRS_SHOT_DIR = Join-Path $Shots $name
     $env:SRS_SHOTS = $steps
     $before = @(Get-Process SmartRenameStudio -ErrorAction SilentlyContinue).Count
     Assert ($before -eq 0) "no other instance before '$name'"
-    if ($arguments) { Start-Process $file -ArgumentList $arguments } else { Start-Process $file }
+    if ($file -is [scriptblock]) { & $file } elseif ($arguments) { Start-Process $file -ArgumentList $arguments } else { Start-Process $file }
     $deadline = (Get-Date).AddSeconds(90)
     Start-Sleep 2
     while (Get-Process SmartRenameStudio -ErrorAction SilentlyContinue) {
@@ -71,13 +72,51 @@ Assert (@(Get-ChildItem $photos -Recurse -Force -Filter '.srs-stage-*').Count -e
 Play 'undo' $exe $null 'history,histundo,confirm,close,history'
 Assert ((Names) -ceq $original) 'undo restored every name'
 
+Write-Host '--- move into folders, then undo'
+Play 'move' $exe "`"$photos`"" 'movedemo,review,run,close,metadata,select'
+Assert (@(Get-ChildItem (Join-Path $photos '2024\05') -Filter '*.jpg').Count -eq 10) '10 photos moved into 2024\05'
+Play 'move-undo' $exe $null 'history,histundo,confirm,close,history'
+Assert ((Names) -ceq $original) 'undo brought every file back'
+Assert (-not (Test-Path (Join-Path $photos '2024'))) 'undo removed the folders it had created'
+
+Write-Host '--- command line'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+function Srs { $o = & $srs @args 2>$null; $script:code = $LASTEXITCODE; $o -join "`n" }
+$rules = '--preset', 'sys.photo-date', '--input', $photos
+$v = Srs preview @rules --json | ConvertFrom-Json
+Assert ($code -eq 0 -and $v.dry_run -and $v.counts.to_change -ge 10) "preview: $($v.counts.to_change) changes"
+Assert ((Names) -ceq $original) 'preview changed nothing'
+$v = Srs rename @rules --yes --skip-errors --json | ConvertFrom-Json
+Assert ($code -in 0, 2 -and $v.run.done -ge 10) "rename: $($v.run.done) done, exit code $code"
+Assert ((Names) -cne $original) 'files renamed'
+Assert ((Srs history) -match $v.run.run_id) 'history lists the run'
+$u = Srs undo $v.run.run_id --yes --json | ConvertFrom-Json
+Assert ($code -eq 0 -and $u.run.done -eq $v.run.done -and (Names) -ceq $original) 'undo restored every name'
+Srs rename --yes | Out-Null
+Assert ($code -eq 1) 'a wrong command line is refused'
+
 Write-Host '--- install, open a .srsw through its association, uninstall'
 $env:SRS_DATA_DIR = $null
-$p = Start-Process $Setup -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER' -Wait -PassThru
+function UserPath { (Get-Item HKCU:\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames') }
+$pathBefore = UserPath
+$p = Start-Process $Setup -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /LANG=vi /TASKS="explorermenu,addtopath"' -Wait -PassThru
 Assert ($p.ExitCode -eq 0) 'silent install'
 $app = Join-Path $env:LOCALAPPDATA 'Programs\Smart Rename Studio'
 Assert (Test-Path "$app\SmartRenameStudio.exe") 'installed for the current user'
 if ($OpenGL) { Copy-Item "$OpenGL\*.dll" $app }
+Assert ((UserPath) -eq (($pathBefore.TrimEnd(';'), $app | Where-Object { $_ }) -join ';')) 'program folder added to PATH'
+Assert ((& "$app\srs.exe" --version) -eq "srs $version") 'srs.exe installed'
+$menus = '*', 'Directory' | ForEach-Object { "Software\Classes\$_\shell\SmartRenameStudio" }
+foreach ($m in $menus) {
+    $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($m)
+    Assert ($k -and $k.GetValue('') -eq 'Đổi tên bằng Smart Rename Studio') "Explorer menu: $m"
+}
+
+Write-Host '--- 100 files selected in Explorer open one window'
+$many = Join-Path $work 'nhiều file'
+New-Item -ItemType Directory $many | Out-Null
+1..100 | ForEach-Object { Set-Content (Join-Path $many ('{0:000}.txt' -f $_)) $_ }
+Play 'explorer' { (New-Object -ComObject Shell.Application).NameSpace($many).Items().InvokeVerbEx('SmartRenameStudio') } $null 'files=100,quickdemo,settings'
 Play 'workspace' (Join-Path $Shots 'rename\demo.srsw') $null 'review,run,close'
 Assert (@(Get-ChildItem $photos -Recurse -Filter 'Hue_*').Count -eq 10) 'the workspace opened with its rules and renamed 10 photos'
 $journal = Join-Path $env:APPDATA 'SmartRename\journal'
@@ -87,5 +126,7 @@ Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /
 for ($i = 0; $i -lt 50 -and (Test-Path $app); $i++) { Start-Sleep -Milliseconds 200 }
 Assert (-not (Test-Path $app)) 'uninstall removed the program folder'
 Assert (-not (Test-Path 'HKCU:\Software\Classes\SmartRenameStudio.Workspace')) 'uninstall removed the file association'
+foreach ($m in $menus) { Assert (-not [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($m)) "uninstall removed the menu: $m" }
+Assert ((UserPath).TrimEnd(';') -eq $pathBefore.TrimEnd(';')) 'uninstall restored PATH'
 Assert (@(Get-ChildItem $journal -Filter *.jsonl).Count -eq 1) 'uninstall kept the user''s journals'
 Write-Host 'All smoke checks passed.'
