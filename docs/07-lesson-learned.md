@@ -180,3 +180,9 @@ New entries are in English (project rule 2).
 - **Problem:** the first test for L-30 passed for every width, including with a broken `row`. `ui.set_width` does not narrow a panel, so every case ran in a panel almost 10,000 px wide.
 - **Fix:** give egui a real `screen_rect`, and assert the available width inside the test.
 - **Lesson:** see a new test fail before trusting it: run it against the old code, and assert that its setup is what you think it is.
+
+### L-33 · A GUI app that "hangs" on a CI machine
+- **Problem:** in the first smoke test the app never closed and saved no picture. The log only said "did not finish".
+- **Cause:** Mesa's `opengl32.dll` also needs `libglapi.dll`, which was not copied. After adding it, the same test passed. Windows most likely showed its missing-DLL message and waited for a click.
+- **Fix:** copy all three DLLs. When a step times out, `smoke.ps1` now lists the open windows and saves a picture of the desktop.
+- **Lesson:** a GUI failure is invisible in a text log. Save evidence on failure from the first version of the test. Keep slow builds and quick tests in separate CI jobs, so a failed test does not cost a rebuild.
