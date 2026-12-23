@@ -42,7 +42,7 @@ fn decode(r: &mut impl std::io::Read) -> std::io::Result<Vec<Vec<u16>>> {
     }
     let mut b = vec![0u8; n * 2];
     r.read_exact(&mut b)?;
-    let units: Vec<u16> = b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+    let units: Vec<u16> = b.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
     match units.split_last() {
         None => Ok(vec![]),
         Some((0, rest)) => Ok(rest.split(|u| *u == 0).filter(|p| !p.is_empty()).map(|p| p.to_vec()).collect()),

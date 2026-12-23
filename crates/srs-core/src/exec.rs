@@ -126,8 +126,7 @@ fn is_empty_dir(p: &Path) -> bool {
 /// be created, with the reason.
 fn run_folder_unit(j: &mut Journal, plan: &Plan, u: usize, report: &mut ExecReport, made: &mut Vec<usize>) -> io::Result<Option<(PathBuf, String, String)>> {
     let unit = &plan.units[u];
-    for gi in unit.first_step..unit.first_step + unit.step_count {
-        let s = &plan.steps[gi];
+    for (gi, s) in plan.steps.iter().enumerate().skip(unit.first_step).take(unit.step_count) {
         if s.kind == StepKind::RemoveDir {
             if !fsops::exists(&s.to) {
                 continue;
