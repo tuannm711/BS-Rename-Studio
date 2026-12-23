@@ -274,7 +274,33 @@ pub enum Dialog {
     DeletePreset { id: String, name: String },
     SavePreset { name: String, category: preset::Category, description: String },
     Skipped { items: Vec<(PathBuf, String)>, truncated: bool },
+    /// Files from the Explorer menu for a window that is already in use.
+    Incoming,
 }
+
+/// How this process was started.
+pub struct Start {
+    pub paths: Vec<PathBuf>,
+    pub from_menu: bool,
+    pub listener: Option<crate::handover::Listener>,
+}
+
+/// Files that arrive from the Explorer menu while the window is open.
+#[derive(Default)]
+pub struct IncomingUi {
+    pub paths: Vec<PathBuf>,
+    first: Option<Instant>,
+    last: Option<Instant>,
+    /// The answer (add or not) for the rest of the same selection.
+    answer: Option<bool>,
+    /// Set while the window holds nothing but files from the menu: the rules it
+    /// started with, and those files.
+    untouched: Option<(String, HashSet<String>)>,
+    sort: bool,
+}
+
+/// Explorer starts the processes of one selection within this time of each other.
+const SAME_SELECTION: Duration = Duration::from_secs(3);
 
 pub struct Ws {
     pub name: String,
@@ -335,13 +361,15 @@ pub struct App {
     meta_merged: Instant,
     pub exec: Option<ExecState>,
     pub dialog: Option<Dialog>,
+    pub incoming: IncomingUi,
+    pub explorer: crate::explorer::State,
     toast: Option<(String, Tone, Instant)>,
     pub last_report: Option<String>,
     pub shots: Option<crate::shot::ShotPlan>,
 }
 
 impl App {
-    pub fn new(cc: &eframe::CreationContext<'_>) -> App {
+    pub fn new(cc: &eframe::CreationContext<'_>, start: Start) -> App {
         theme::install_fonts(&cc.egui_ctx);
         let s = Settings::load();
         set_english(s.language == srs_core::settings::Language::En);
@@ -385,6 +413,8 @@ impl App {
             meta_merged: Instant::now(),
             exec: None,
             dialog: None,
+            incoming: IncomingUi::default(),
+            explorer: crate::explorer::State::Off,
             toast: None,
             last_report: None,
             shots: crate::shot::ShotPlan::from_env(),
@@ -403,9 +433,15 @@ impl App {
         app.reload_presets();
         // Paths on the command line (double-clicked .srsw, "Open with", shortcuts)
         // win over reopening the last workspace.
-        let args = paths_from_args(std::env::args_os().skip(1));
-        if !args.is_empty() {
-            app.open_paths(args);
+        if let Some(l) = start.listener {
+            let bus = app.bus.clone();
+            l.listen(move |p| bus.send(Msg::Incoming(p)));
+        }
+        if start.from_menu && !start.paths.is_empty() {
+            app.incoming.untouched = Some((app.source_sig(), HashSet::new()));
+            app.add_incoming(start.paths);
+        } else if !start.paths.is_empty() {
+            app.open_paths(start.paths);
         } else if app.s.reopen_last {
             if let Some(p) = app.s.last_workspace.clone() {
                 if p.exists() {
@@ -507,6 +543,7 @@ impl App {
             Screen::Advanced => self.set_mode(Mode::Advanced),
             Screen::Mapping => self.set_mode(Mode::Mapping),
             Screen::History => self.load_history(),
+            Screen::Settings => self.explorer = crate::explorer::state(),
             Screen::Review => self.review.confirmed = false,
             _ => {}
         }
@@ -847,6 +884,7 @@ impl App {
     // ------------------------------------------------------------------ execution
 
     pub fn start_rename(&mut self) {
+        self.incoming.untouched = None;
         let snapshot = self.ws.files.iter().map(|f| (f.id, (f.size, f.modified))).collect();
         let job = jobs::RenameJob {
             proposals: self.preview.proposals.clone(),
@@ -880,6 +918,15 @@ impl App {
         let mut got_meta = false;
         while let Ok(m) = self.rx.try_recv() {
             match m {
+                Msg::Incoming(p) => {
+                    let now = Instant::now();
+                    if self.incoming.last.is_none_or(|t| now - t > SAME_SELECTION) && self.incoming.paths.is_empty() {
+                        self.incoming.answer = None;
+                    }
+                    self.incoming.last = Some(now);
+                    self.incoming.first.get_or_insert(now);
+                    self.incoming.paths.extend(p);
+                }
                 Msg::ScanProgress(n) => {
                     if let Some(s) = &mut self.scanning {
                         s.0 = n;
@@ -913,6 +960,10 @@ impl App {
                     if !self.scan_queue.is_empty() {
                         let q = std::mem::take(&mut self.scan_queue);
                         self.start_scan(q);
+                    } else if std::mem::take(&mut self.incoming.sort) {
+                        // The processes of a selection arrive in any order.
+                        sort_like_scan(Arc::make_mut(&mut self.ws.files).as_mut_slice());
+                        self.mark_dirty();
                     }
                 }
                 Msg::Meta(gen, v) => {
@@ -1098,6 +1149,9 @@ impl App {
             if self.s.allow_gps != self.saved.allow_gps {
                 self.reread_metadata();
             }
+            if self.s.language != self.saved.language && crate::explorer::state() == crate::explorer::State::On {
+                let _ = crate::explorer::register(is_en());
+            }
             if let Err(e) = self.s.save() {
                 self.toast(format!("{}: {e}", tr("Không lưu được cài đặt", "Could not save settings")), Tone::Err);
             }
@@ -1124,6 +1178,53 @@ impl App {
             self.go(Screen::Quick);
         }
         self.open_paths(dropped);
+    }
+
+    /// Files sent over by other processes of the same Explorer selection.
+    fn handle_incoming(&mut self, ctx: &egui::Context) {
+        let (Some(first), Some(last)) = (self.incoming.first, self.incoming.last) else { return };
+        if self.exec.is_some() || self.dialog.is_some() {
+            return;
+        }
+        // They come one by one: take them in larger portions.
+        let wait = Duration::from_millis(200);
+        if last.elapsed() < wait && first.elapsed() < Duration::from_secs(1) {
+            ctx.request_repaint_after(wait);
+            return;
+        }
+        let empty = self.ws.files.is_empty() && self.scanning.is_none();
+        let answer = if empty || self.is_untouched() { Some(true) } else { self.incoming.answer };
+        ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        match answer {
+            Some(add) => self.answer_incoming(add),
+            None => self.dialog = Some(Dialog::Incoming),
+        }
+    }
+
+    pub fn answer_incoming(&mut self, add: bool) {
+        self.incoming.answer = Some(add);
+        self.incoming.first = None;
+        let paths = std::mem::take(&mut self.incoming.paths);
+        if add && !paths.is_empty() {
+            self.add_incoming(paths);
+        }
+    }
+
+    fn add_incoming(&mut self, paths: Vec<PathBuf>) {
+        if let Some((_, known)) = &mut self.incoming.untouched {
+            known.extend(paths.iter().map(|p| names::fold_path(p)));
+        }
+        if !self.screen.is_workspace() {
+            self.go(Screen::Quick);
+        }
+        self.incoming.sort = true;
+        self.add_inputs(paths);
+    }
+
+    /// Opened from the Explorer menu, and nothing was done in it since.
+    fn is_untouched(&self) -> bool {
+        self.incoming.untouched.as_ref().is_some_and(|(sig, known)| *sig == self.source_sig() && self.ws.path.is_none() && self.ws.excluded.is_empty() && self.ws.inputs.iter().all(|p| known.contains(&names::fold_path(p))))
     }
 
     /// Open a single `.srsw` as a workspace; add anything else to the file list.
@@ -1223,7 +1324,7 @@ fn single_workspace(paths: &[PathBuf]) -> bool {
 
 /// Command-line arguments as absolute paths. Relative ones are resolved now,
 /// because a workspace or journal must never depend on the current directory.
-fn paths_from_args(args: impl Iterator<Item = std::ffi::OsString>) -> Vec<PathBuf> {
+pub fn paths_from_args(args: impl Iterator<Item = std::ffi::OsString>) -> Vec<PathBuf> {
     args.filter(|a| !a.is_empty()).map(|a| std::path::absolute(&a).unwrap_or_else(|_| PathBuf::from(a))).collect()
 }
 
@@ -1695,6 +1796,7 @@ impl eframe::App for App {
         self.sync_settings(ctx);
         self.poll();
         self.handle_drops(ctx);
+        self.handle_incoming(ctx);
         if self.dialog.is_none() && self.exec.is_none() {
             self.shortcuts(ctx);
         }

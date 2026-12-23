@@ -35,6 +35,8 @@ pub enum Msg {
     ExecProgress(Progress),
     ExecDone(Box<ExecOutcome>),
     History(Vec<RunInfo>, Vec<(PathBuf, String)>),
+    /// Paths another process of ours got from the Explorer menu.
+    Incoming(Vec<PathBuf>),
     Prepared { resume: bool, run_id: String, result: Result<Prepared, (String, String)> },
 }
 

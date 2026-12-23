@@ -1,7 +1,8 @@
 //! Screen 08 — Settings. Every change is saved immediately.
 
 use crate::app::{central_frame, open_folder, App};
-use crate::i18n::tr;
+use crate::explorer::{self, State, LABELS};
+use crate::i18n::{is_en, tr, trs};
 use crate::theme::{self, ic, pal, Tone, ACCENTS};
 use eframe::egui::{self, vec2, Color32, CornerRadius, RichText, Sense, Stroke};
 use srs_core::rules::UnicodeForm;
@@ -79,7 +80,9 @@ impl App {
         egui::CentralPanel::default().frame(central_frame()).show(ctx, |ui| {
             self.screen_header(ui, tr("Cài đặt", "Settings"), tr("Thay đổi được lưu ngay. Không có dữ liệu nào được gửi ra ngoài máy.", "Changes are saved immediately. Nothing leaves this computer."));
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                let mut menu = None;
                 ui.columns(2, |cols| {
+                    let state = &self.explorer;
                     let s = &mut self.s;
                     section(&mut cols[0], 1, ic::VIEW, tr("Giao diện", "Appearance"), |ui| {
                         row(ui, tr("Ngôn ngữ", "Language"), "", |ui| {
@@ -112,6 +115,21 @@ impl App {
                         });
                         row(ui, tr("Mở lại workspace gần nhất khi khởi động", "Reopen the last workspace on start"), "", |ui| {
                             theme::toggle(ui, &mut s.reopen_last);
+                        });
+                    });
+                    section(&mut cols[0], 3, ic::DOC, "Windows Explorer", |ui| {
+                        let sub = match state {
+                            State::Elsewhere(p) => trs(format!("Đang mở một bản khác của ứng dụng: {}", p.display()), format!("Opens another copy of the app: {}", p.display())),
+                            _ => tr("Trong menu chuột phải của file và thư mục. Trên Windows 11, mục này nằm trong “Hiện thêm tuỳ chọn”.", "In the right-click menu of files and folders. On Windows 11 it is under “Show more options”.").to_string(),
+                        };
+                        row(ui, tr(LABELS.0, LABELS.1), &sub, |ui| {
+                            let mut on = *state != State::Off;
+                            if theme::toggle(ui, &mut on).clicked() {
+                                menu = Some(on);
+                            }
+                            if matches!(state, State::Elsewhere(_)) && ui.add(theme::secondary(tr("Dùng bản này", "Use this copy"))).clicked() {
+                                menu = Some(true);
+                            }
                         });
                     });
                     section(&mut cols[0], 0, ic::FOLDER, tr("Quét thư mục", "Folder scanning"), |ui| {
@@ -166,6 +184,12 @@ impl App {
                         });
                     });
                 });
+                if let Some(on) = menu {
+                    if let Err(e) = if on { explorer::register(is_en()) } else { explorer::unregister(false) } {
+                        self.toast(format!("{}: {e}", tr("Không sửa được menu Explorer", "Could not change the Explorer menu")), Tone::Err);
+                    }
+                    self.explorer = explorer::state();
+                }
                 if self.s.invalid_replacement.chars().any(|c| "\\/:*?\"<>|".contains(c)) {
                     self.s.invalid_replacement = "_".into();
                     self.toast(tr("Ký tự thay thế không được là ký tự cấm", "The replacement cannot be a forbidden character"), Tone::Warn);

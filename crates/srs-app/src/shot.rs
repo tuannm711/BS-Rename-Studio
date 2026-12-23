@@ -89,8 +89,10 @@ fn shot_dir() -> PathBuf {
 }
 
 impl App {
-    fn busy(&self) -> bool {
-        self.scanning.is_some() || self.exec.is_some() || (self.meta_total > 0 && self.meta_done < self.meta_total) || !self.preview_fresh() || self.hist.loading || self.hist.preparing || self.map.loading
+    fn busy(&self, step: &str) -> bool {
+        // `files=100` waits for that many files
+        let waiting = step.strip_prefix("files=").and_then(|n| n.parse().ok()).is_some_and(|n: usize| self.ws.files.len() < n);
+        waiting || self.scanning.is_some() || self.exec.is_some() || (self.meta_total > 0 && self.meta_done < self.meta_total) || !self.preview_fresh() || self.hist.loading || self.hist.preparing || self.map.loading
     }
 
     /// `click@x:y`, `rclick@x:y` (logical points inside the window) and
@@ -223,6 +225,13 @@ impl App {
                     }
                 }
             }
+            "explorer" => {
+                self.go(Screen::Settings);
+                if let Err(e) = crate::explorer::register(false) {
+                    self.toast(e, crate::theme::Tone::Err);
+                }
+                self.explorer = crate::explorer::state();
+            }
             "runlive" => {
                 self.go(Screen::Review);
                 self.review.confirmed = true;
@@ -315,7 +324,7 @@ impl App {
         plan.frames += 1;
         // `runlive` captures the progress dialog while the run is still going.
         let live = plan.steps.get(plan.idx).is_some_and(|s| s == "runlive") && self.exec.is_some() && plan.frames > 60;
-        if !plan.requested && plan.frames > 25 && plan.inject.is_empty() && (live || !self.busy()) {
+        if !plan.requested && plan.frames > 25 && plan.inject.is_empty() && (live || !self.busy(&plan.steps[plan.idx])) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
             plan.requested = true;
         }

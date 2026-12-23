@@ -128,6 +128,35 @@ impl App {
                     self.dialog = Some(Dialog::Skipped { items, truncated });
                 }
             }
+            Dialog::Incoming => {
+                let n = num(self.incoming.paths.len());
+                let mut answer = None;
+                let closed = modal(ctx, "incoming", 460.0, |ui| {
+                    theme::h2(ui, &trs(format!("Thêm {n} mục từ Explorer?"), format!("Add {n} items from Explorer?")));
+                    ui.label(RichText::new(tr("Cửa sổ này đang có danh sách khác. Các quy tắc hiện tại sẽ áp dụng cho cả file mới.", "This window already holds a list. The current rules will apply to the new files too.")).color(p.text2));
+                    ui.add_space(14.0);
+                    ui.horizontal(|ui| {
+                        if ui.add(theme::primary(tr("Thêm vào danh sách", "Add to the list"))).clicked() {
+                            answer = Some((true, false));
+                        }
+                        if ui.add(theme::secondary(tr("Thay danh sách cũ", "Replace the list"))).clicked() {
+                            answer = Some((true, true));
+                        }
+                        if ui.add(theme::secondary(tr("Bỏ qua", "Ignore"))).clicked() {
+                            answer = Some((false, false));
+                        }
+                    });
+                });
+                match answer.or(closed.then_some((false, false))) {
+                    Some((add, replace)) => {
+                        if replace {
+                            self.clear_files(true);
+                        }
+                        self.answer_incoming(add);
+                    }
+                    None => self.dialog = Some(Dialog::Incoming),
+                }
+            }
             Dialog::ClearAll => {
                 let mut clear = false;
                 let closed = modal(ctx, "clear", 420.0, |ui| {

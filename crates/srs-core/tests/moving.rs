@@ -208,7 +208,8 @@ fn link(target: &Path, at: &Path) {
 fn link(target: &Path, at: &Path) {
     // Junctions need no special rights, unlike symbolic links.
     let ok = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(at).arg(target).output().unwrap();
-    assert!(ok.status.success(), "{ok:?}");
+    // mklink can fail and still report success
+    assert!(ok.status.success() && std::fs::symlink_metadata(at).is_ok(), "{ok:?}");
 }
 
 #[test]
