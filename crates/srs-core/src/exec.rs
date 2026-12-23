@@ -80,6 +80,9 @@ pub struct ExecReport {
     pub via_temp: usize,
     pub cancelled: bool,
     pub elapsed_ms: u128,
+    /// The run stopped because its journal could not be written; without a journal
+    /// nothing may change. It shows as interrupted in History.
+    pub aborted: Option<String>,
     /// Folders this run created that still exist at its end.
     pub created_dirs: Vec<PathBuf>,
     /// Folders an undo wanted to remove but kept, because they are not empty.
@@ -168,6 +171,9 @@ fn run_folder_unit(j: &mut Journal, plan: &Plan, u: usize, report: &mut ExecRepo
 
 /// Run a plan. Fails with a [`crate::lock::is_busy`] error, before touching
 /// anything, when another run is in progress.
+///
+/// An error means that nothing was changed. If the journal fails later on, the run
+/// stops there and says so in [`ExecReport::aborted`].
 pub fn execute(req: ExecRequest, journal_dir: &Path, cancel: &AtomicBool, on_progress: &mut dyn FnMut(&Progress)) -> io::Result<ExecReport> {
     let started = Instant::now();
     let _lock = RunLock::acquire(journal_dir)?;
@@ -190,8 +196,16 @@ pub fn execute(req: ExecRequest, journal_dir: &Path, cancel: &AtomicBool, on_pro
         units: req.plan.units.clone(),
     };
     let mut j = Journal::create(journal_dir, header)?;
-    let by_id: HashMap<u64, &ExecItem> = req.items.iter().map(|i| (i.id, i)).collect();
     let mut report = ExecReport { run_id, journal: j.path.clone(), ..Default::default() };
+    if let Err(e) = run(&req, &mut j, cancel, on_progress, &mut report) {
+        report.aborted = Some(e.to_string());
+    }
+    report.elapsed_ms = started.elapsed().as_millis();
+    Ok(report)
+}
+
+fn run(req: &ExecRequest, j: &mut Journal, cancel: &AtomicBool, on_progress: &mut dyn FnMut(&Progress), report: &mut ExecReport) -> io::Result<()> {
+    let by_id: HashMap<u64, &ExecItem> = req.items.iter().map(|i| (i.id, i)).collect();
     let steps_total = req.plan.steps.len();
     let items_total = req.items.len();
     let mut prog = Progress { steps_done: 0, steps_total, items_done: 0, items_total, current: String::new(), via_temp: 0, failed: 0 };
@@ -205,7 +219,7 @@ pub fn execute(req: ExecRequest, journal_dir: &Path, cancel: &AtomicBool, on_pro
             break;
         }
         if unit.kind == UnitKind::Folder {
-            if let Some(f) = run_folder_unit(&mut j, &req.plan, u, &mut report, &mut made)? {
+            if let Some(f) = run_folder_unit(j, &req.plan, u, report, &mut made)? {
                 no_folder.push(f);
             }
             prog.steps_done += unit.step_count;
@@ -334,9 +348,7 @@ pub fn execute(req: ExecRequest, journal_dir: &Path, cancel: &AtomicBool, on_pro
     } else {
         "partial"
     };
-    j.append(&Record::End { status: status.into(), finished: chrono::Local::now().to_rfc3339() }, true)?;
-    report.elapsed_ms = started.elapsed().as_millis();
-    Ok(report)
+    j.append(&Record::End { status: status.into(), finished: chrono::Local::now().to_rfc3339() }, true)
 }
 
 #[cfg(test)]

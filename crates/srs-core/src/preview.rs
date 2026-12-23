@@ -53,6 +53,8 @@ pub struct Counts {
     pub unchanged: usize,
     pub excluded: usize,
     pub via_temp: usize,
+    /// Files that change folder.
+    pub moving: usize,
 }
 
 impl Counts {
@@ -79,6 +81,8 @@ pub struct Preview {
     pub proposals: Vec<Proposal>,
     pub plan: Plan,
     pub counts: Counts,
+    /// Folders the run will create.
+    pub new_dirs: Vec<PathBuf>,
     pub rule_error: Option<RuleError>,
 }
 
@@ -243,6 +247,7 @@ pub fn compute(files: &[FileEntry], excluded: &HashSet<u64>, meta: &HashMap<u64,
     }
     // 4. plan (to know which rows go through a temporary name)
     out.plan = plan::build_plan(&valid, disk, "prev");
+    out.new_dirs = out.plan.new_folders();
     let temps = out.plan.temp_items();
     for r in rows.iter_mut() {
         if temps.contains(&r.id) {
@@ -269,6 +274,9 @@ fn count(rows: &[Row]) -> Counts {
         }
         if r.via_temp {
             c.via_temp += 1;
+        }
+        if r.dest_dir.is_some() && matches!(r.status, Status::Ok | Status::Warning) {
+            c.moving += 1;
         }
     }
     c

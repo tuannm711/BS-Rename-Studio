@@ -62,6 +62,7 @@ pub enum QuickTab {
     Case,
     Clean,
     Ext,
+    Move,
 }
 
 pub struct QuickUi {
@@ -72,6 +73,7 @@ pub struct QuickUi {
     pub case: RuleKind,
     pub clean: RuleKind,
     pub ext: RuleKind,
+    pub move_to: RuleKind,
     pub add_number: bool,
 }
 
@@ -85,6 +87,7 @@ impl Default for QuickUi {
             case: RuleKind::default_case(),
             clean: RuleKind::default_normalize(),
             ext: RuleKind::default_extension(),
+            move_to: RuleKind::default_move_to(),
             add_number: false,
         }
     }
@@ -99,6 +102,7 @@ impl QuickUi {
             QuickTab::Case => &self.case,
             QuickTab::Clean => &self.clean,
             QuickTab::Ext => &self.ext,
+            QuickTab::Move => &self.move_to,
         }
     }
     pub fn primary_mut(&mut self) -> &mut RuleKind {
@@ -109,6 +113,7 @@ impl QuickUi {
             QuickTab::Case => &mut self.case,
             QuickTab::Clean => &mut self.clean,
             QuickTab::Ext => &mut self.ext,
+            QuickTab::Move => &mut self.move_to,
         }
     }
     pub fn rules(&self) -> Vec<Rule> {
@@ -128,6 +133,7 @@ impl QuickUi {
                 RuleKind::Case { .. } => QuickTab::Case,
                 RuleKind::Normalize { .. } => QuickTab::Clean,
                 RuleKind::Extension { .. } => QuickTab::Ext,
+                RuleKind::MoveTo { .. } => QuickTab::Move,
                 _ => QuickTab::Replace,
             };
             *self.primary_mut() = r.kind.clone();
@@ -227,6 +233,7 @@ pub struct HistUi {
     pub bad: Vec<(PathBuf, String)>,
     pub selected: Option<usize>,
     pub loading: bool,
+    pub loaded: Option<Instant>,
     pub findings: Option<(String, Vec<srs_core::history::DiskFinding>)>,
     pub preparing: bool,
     /// Derived data for the selected run, rebuilt only when the selection or the
@@ -704,8 +711,11 @@ impl App {
                 }
             }
         }
-        // Renames never change a file's folder, so keep the scan order (by name
-        // within each folder) by re-sorting each run of same-folder entries.
+        // Numbering follows the list, so the list must keep the order a scan would
+        // give: folders in order, and names in order within each folder.
+        if done.iter().any(|(a, b)| a.parent() != b.parent()) {
+            sort_like_scan(files);
+        }
         let mut i = 0;
         while i < files.len() {
             let parent = files[i].path.parent().map(|p| p.to_path_buf());
@@ -841,9 +851,11 @@ impl App {
         let job = jobs::RenameJob {
             proposals: self.preview.proposals.clone(),
             snapshot,
-            label: format!("{} · {}", self.ws.name, self.mode_label()),
-            workspace: self.ws.path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| self.ws.name.clone()),
-            rule_summary: self.rule_summary(),
+            labels: srs_core::batch::RunLabels {
+                label: format!("{} · {}", self.ws.name, self.mode_label()),
+                workspace: self.ws.path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| self.ws.name.clone()),
+                rule_summary: self.rule_summary(),
+            },
         };
         let cancel = Arc::new(AtomicBool::new(false));
         self.exec = Some(ExecState { progress: None, cancel: cancel.clone(), kind: RunKind::Rename, started: Instant::now(), total: job.proposals.len() });
@@ -1006,6 +1018,7 @@ impl App {
                     self.hist.view = None;
                     self.hist.bad = bad;
                     self.hist.loading = false;
+                    self.hist.loaded = Some(Instant::now());
                     self.hist.selected = sel_id.and_then(|id| self.hist.runs.iter().position(|r| r.header.run_id == id)).or(if self.hist.runs.is_empty() { None } else { Some(0) });
                 }
                 Msg::Prepared { resume, run_id, result } => {
@@ -1147,7 +1160,7 @@ impl App {
                 continue;
             }
             if !q.is_empty() {
-                let hit = names::fold(&f.rel_path()).contains(&q) || r.map(|r| names::fold(&r.new_name).contains(&q)).unwrap_or(false);
+                let hit = names::fold(&f.rel_path()).contains(&q) || r.map(|r| names::fold(&r.new_name).contains(&q) || r.dest_dir.as_ref().is_some_and(|d| names::fold(&dest_label(f, d)).contains(&q))).unwrap_or(false);
                 if !hit {
                     continue;
                 }
@@ -1157,6 +1170,50 @@ impl App {
         let idx = Arc::new(idx);
         self.view = Some(ViewCache { key, idx: idx.clone() });
         idx
+    }
+}
+
+/// Order of a scan: each added folder in turn, the files of a folder before its
+/// subfolders, everything by name.
+fn sort_like_scan(files: &mut [FileEntry]) {
+    let mut roots: HashMap<PathBuf, usize> = HashMap::new();
+    for f in files.iter() {
+        let n = roots.len();
+        roots.entry(f.root.clone()).or_insert(n);
+    }
+    files.sort_by_cached_key(|f| {
+        let dirs: Vec<std::ffi::OsString> = f.parent().strip_prefix(&f.root).unwrap_or(f.parent()).components().map(|c| c.as_os_str().to_os_string()).collect();
+        (roots[&f.root], dirs, f.path.file_name().map(|n| n.to_os_string()))
+    });
+}
+
+/// `to` as shown next to `from`: only the name when the folder is the same, with
+/// the folders that differ in front of it when the file moved.
+pub fn target_label(from: &Path, to: &Path) -> String {
+    let (Some(a), Some(b)) = (from.parent(), to.parent()) else { return file_name(to) };
+    if a == b {
+        return file_name(to);
+    }
+    let common = b.ancestors().find(|x| a.starts_with(x)).unwrap_or(Path::new(""));
+    match to.strip_prefix(common) {
+        // Moved up: say so, the name alone would look like a rename.
+        Ok(rel) if rel.components().count() == 1 => format!("..{}{}", std::path::MAIN_SEPARATOR, file_name(to)),
+        Ok(rel) => rel.display().to_string(),
+        Err(_) => to.display().to_string(),
+    }
+}
+
+/// A folder relative to the added folder that holds it.
+pub fn folder_label(inputs: &[PathBuf], d: &Path) -> String {
+    inputs.iter().find_map(|i| d.strip_prefix(i).ok()).filter(|r| !r.as_os_str().is_empty()).unwrap_or(d).display().to_string()
+}
+
+/// A destination folder relative to the folder the user added.
+pub fn dest_label(f: &FileEntry, dest: &Path) -> String {
+    match dest.strip_prefix(&f.root) {
+        Ok(r) if r.as_os_str().is_empty() => ".".into(),
+        Ok(r) => r.display().to_string(),
+        Err(_) => dest.display().to_string(),
     }
 }
 
@@ -1308,6 +1365,12 @@ impl App {
                     });
                     row.col(|ui| {
                         let d = f.rel_dir();
+                        if let Some(dest) = r.and_then(|r| r.dest_dir.as_ref()) {
+                            ui.label(theme::icon(ic::RIGHT, 9.0, p.accent));
+                            ui.add(egui::Label::new(theme::semi(dest_label(f, dest)).color(p.accent_dark).size(13.0)).truncate())
+                                .on_hover_text(trs(format!("Từ: {}\nĐến: {}", f.parent().display(), dest.display()), format!("From: {}\nTo: {}", f.parent().display(), dest.display())));
+                            return;
+                        }
                         ui.add(egui::Label::new(RichText::new(if d.is_empty() { ".".to_string() } else { d }).color(p.text3).size(13.0)).truncate());
                     });
                     if show_status {

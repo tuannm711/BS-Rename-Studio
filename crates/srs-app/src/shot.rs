@@ -164,6 +164,11 @@ impl App {
                 }
                 self.quick.add_number = true;
             }
+            "movedemo" => {
+                self.quick.tab = QuickTab::Move;
+                self.quick.move_to = RuleKind::default_move_to();
+                self.quick.add_number = false;
+            }
             "swapdemo" => {
                 self.quick.tab = QuickTab::Replace;
                 self.quick.add_number = false;

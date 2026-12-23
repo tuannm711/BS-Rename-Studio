@@ -57,7 +57,7 @@ impl App {
                 });
                 ui.add_space(10.0);
                 ui.label(theme::semi(tr("Khi thiếu dữ liệu", "When data is missing")).size(12.5).color(p.text2));
-                rule_edit::missing_combo(ui, "meta-missing", &mut self.meta_ui.missing);
+                rule_edit::missing_combo(ui, "meta-missing", &mut self.meta_ui.missing, false);
                 ui.add_space(10.0);
                 theme::card().show(ui, |ui| {
                     ui.set_width(ui.available_width());

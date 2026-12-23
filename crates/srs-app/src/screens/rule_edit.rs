@@ -4,7 +4,7 @@ use crate::i18n::tr;
 use crate::theme::{self, ic, pal, Tone};
 use eframe::egui::{self, RichText, Ui};
 use srs_core::model::FileKind;
-use srs_core::rules::{CaseMode, Condition, ExtMode, MissingPolicy, NumPos, RuleKind, Target, UnicodeForm};
+use srs_core::rules::{CaseMode, Condition, ExtMode, MissingPolicy, MoveBase, NumPos, RuleKind, Target, UnicodeForm};
 use srs_core::template;
 
 fn field(ui: &mut Ui, label: &str) {
@@ -29,8 +29,10 @@ fn target_combo(ui: &mut Ui, id: &str, t: &mut Target) {
     });
 }
 
-pub fn missing_combo(ui: &mut Ui, id: &str, m: &mut MissingPolicy) {
+pub fn missing_combo(ui: &mut Ui, id: &str, m: &mut MissingPolicy, folder: bool) {
     let label = |m: MissingPolicy| match m {
+        MissingPolicy::Error if folder => tr("Báo lỗi, không chuyển", "Error, do not move"),
+        MissingPolicy::KeepName if folder => tr("Ở lại thư mục cũ (cảnh báo)", "Stay in its folder (warning)"),
         MissingPolicy::Error => tr("Báo lỗi, không đổi tên", "Error, do not rename"),
         MissingPolicy::KeepName => tr("Giữ tên cũ (cảnh báo)", "Keep current name (warning)"),
         MissingPolicy::SkipFile => tr("Bỏ qua file này", "Skip this file"),
@@ -247,7 +249,7 @@ pub fn rule_editor(ui: &mut Ui, id: &str, kind: &mut RuleKind) {
             });
             ui.label(theme::muted(tr("Cú pháp: {Nhóm.Trường:định dạng|dự phòng}. Ví dụ {Exif.DateTaken:yyyyMMdd|File.Modified}", "Syntax: {Group.Field:format|fallback}")));
             field(ui, tr("Khi thiếu dữ liệu", "When data is missing"));
-            missing_combo(ui, &format!("{id}-m"), missing);
+            missing_combo(ui, &format!("{id}-m"), missing, false);
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
                     field(ui, tr("Số đếm bắt đầu", "Counter start"));
@@ -260,8 +262,53 @@ pub fn rule_editor(ui: &mut Ui, id: &str, kind: &mut RuleKind) {
             });
             ui.add(theme::Check::new(reset_per_folder, tr("Đếm lại trong mỗi thư mục", "Restart counter per folder")));
         }
+        RuleKind::MoveTo { folder, base, missing } => {
+            field(ui, tr("Thư mục đích", "Destination folder"));
+            ui.add(egui::TextEdit::multiline(folder).font(egui::TextStyle::Monospace).desired_rows(2).desired_width(f32::INFINITY));
+            template_status(ui, folder);
+            ui.horizontal(|ui| {
+                if let Some(t) = token_menu(ui, tr("＋ Chèn trường", "＋ Insert field")) {
+                    folder.push_str(&t);
+                }
+                ui.menu_button(tr("Gợi ý", "Examples"), |ui| {
+                    for (f, vi, en) in FOLDER_EXAMPLES {
+                        if ui.button(tr(vi, en)).on_hover_text(f).clicked() {
+                            *folder = f.into();
+                            ui.close_menu();
+                        }
+                    }
+                });
+            });
+            ui.label(theme::muted(tr(
+                r"Dùng \ để tách các cấp thư mục. Dấu \ hoặc / nằm trong dữ liệu của file được thay bằng _.",
+                r"Use \ between folder levels. A \ or / inside a file's data is replaced with _.",
+            )));
+            field(ui, tr("Tính từ", "Starting from"));
+            ui.horizontal_wrapped(|ui| {
+                for (b, l) in [(MoveBase::ScanRoot, tr("Thư mục đã thêm", "The added folder")), (MoveBase::CurrentFolder, tr("Thư mục của file", "The file's folder"))] {
+                    if theme::chip(ui, l, *base == b).clicked() {
+                        *base = b;
+                    }
+                }
+            });
+            field(ui, tr("Khi thiếu dữ liệu", "When data is missing"));
+            missing_combo(ui, &format!("{id}-m"), missing, true);
+            ui.label(theme::muted(tr(
+                "Chỉ chuyển file, trong cùng ổ đĩa. Thư mục chưa có sẽ được tạo; hoàn tác sẽ xoá lại nếu trống.",
+                "Moves files only, on the same drive. Missing folders are created; undo removes them again if they are empty.",
+            )));
+        }
     }
 }
+
+/// Ready-made folder templates: template, Vietnamese, English.
+pub const FOLDER_EXAMPLES: [(&str, &str, &str); 5] = [
+    (r"{Exif.DateTaken:yyyy|File.Modified}\{Exif.DateTaken:MM|File.Modified}", r"Ảnh: Năm\Tháng", r"Photos: Year\Month"),
+    (r"{Exif.DateTaken:yyyy|File.Modified}\{Exif.DateTaken:yyyy-MM-dd|File.Modified}", r"Ảnh: Năm\Ngày", r"Photos: Year\Day"),
+    (r"{Exif.CameraModel|Khác}", "Ảnh: theo máy ảnh", "Photos: by camera"),
+    (r"{Audio.AlbumArtist|Audio.Artist}\{Audio.Album}", r"Nhạc: Nghệ sĩ\Album", r"Music: Artist\Album"),
+    ("{File.Ext:lower}", "Theo đuôi file", "By file extension"),
+];
 
 pub fn condition_editor(ui: &mut Ui, id: &str, c: &mut Condition) {
     let p = pal();
@@ -307,6 +354,7 @@ pub fn all_kinds() -> Vec<RuleKind> {
         RuleKind::default_numbering(),
         RuleKind::default_extension(),
         RuleKind::default_template(),
+        RuleKind::default_move_to(),
     ]
 }
 
@@ -343,5 +391,19 @@ pub fn summary(kind: &RuleKind) -> String {
             }
         }
         RuleKind::Template { expr, .. } => expr.clone(),
+        RuleKind::MoveTo { folder, .. } => format!("→ {folder}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn folder_examples_compile() {
+        for (f, _, _) in FOLDER_EXAMPLES {
+            let r = srs_core::rules::Rule::new(1, RuleKind::MoveTo { folder: f.into(), base: MoveBase::ScanRoot, missing: MissingPolicy::Error });
+            assert!(srs_core::rules::Compiled::new(&[r]).is_ok(), "{f}");
+        }
     }
 }

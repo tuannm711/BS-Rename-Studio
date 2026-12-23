@@ -20,8 +20,11 @@ fn open(dir: &Path) -> io::Result<File> {
 
 /// The error of a run that could not start because another one is in progress.
 fn busy() -> io::Error {
-    io::Error::new(io::ErrorKind::WouldBlock, "Một cửa sổ khác đang đổi tên file — hãy đợi chạy xong rồi thử lại / Another window is renaming files — try again when it is done")
+    io::Error::new(io::ErrorKind::WouldBlock, BUSY.1)
 }
+
+/// What to tell the user (Vietnamese, English).
+pub const BUSY: (&str, &str) = ("Một cửa sổ khác đang đổi tên file — hãy đợi chạy xong rồi thử lại", "Another window is renaming files — try again when it is done");
 
 /// True when `e` comes from [`RunLock::acquire`] finding the lock taken.
 pub fn is_busy(e: &io::Error) -> bool {
