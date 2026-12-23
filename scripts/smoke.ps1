@@ -1,21 +1,39 @@
 # Runs the real release exe and the real installer, and checks the files on disk.
 # Meant for CI (a throwaway Windows machine): it installs and uninstalls the app
 # for the current user. Needs PowerShell 7.
-#   pwsh scripts/smoke.ps1 -Setup <setup.exe> -OpenGL <folder with Mesa DLLs> -Shots <folder>
+#   pwsh scripts/smoke.ps1 -Dist <release files> -MakeDemo <make_demo.exe> -OpenGL <Mesa DLLs> -Shots <folder>
 param(
-    [Parameter(Mandatory)][string]$Setup,
+    [Parameter(Mandatory)][string]$Dist,
+    [Parameter(Mandatory)][string]$MakeDemo,
     [string]$OpenGL,   # software OpenGL for machines without a GPU
     [Parameter(Mandatory)][string]$Shots
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$exe = Join-Path $root 'target\release\SmartRenameStudio.exe'
+$Setup = (Resolve-Path (Join-Path $Dist '*-setup.exe')).Path
+$portable = (Resolve-Path (Join-Path $Dist '*-portable.exe')).Path
+$Shots = (New-Item -ItemType Directory $Shots -Force).FullName
+if ($OpenGL) { $OpenGL = (Resolve-Path $OpenGL).Path }
 $work = Join-Path ([IO.Path]::GetTempPath()) "srs smoke $PID"   # with spaces on purpose
 $demo = Join-Path $work 'demo'
 $photos = Join-Path $demo 'Ảnh Huế'
+# Under its usual process name, in a folder of its own
+$exe = Join-Path $work 'app\SmartRenameStudio.exe'
+New-Item -ItemType Directory (Split-Path $exe), $demo -Force | Out-Null
+Copy-Item $portable $exe
 
 function Assert($ok, $what) { if (-not $ok) { throw "FAILED: $what" }; Write-Host "ok: $what" }
 function Names { (Get-ChildItem $photos -Recurse -File | ForEach-Object { [IO.Path]::GetRelativePath($photos, $_.FullName) } | Sort-Object) -join "`n" }
+
+# What was on screen when something went wrong: open windows and a picture.
+function Show-Desktop($name) {
+    Get-Process | Where-Object MainWindowTitle | Format-Table Id, ProcessName, Responding, CPU, MainWindowTitle -AutoSize | Out-String | Write-Host
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $b = [Windows.Forms.SystemInformation]::VirtualScreen
+    $bmp = [Drawing.Bitmap]::new($b.Width, $b.Height)
+    [Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
+    $bmp.Save((Join-Path $Shots "failed-$name.png"))
+}
 
 # Start $file (exe or associated document), let it play $steps, wait for it to close.
 function Play($name, $file, $arguments, $steps) {
@@ -27,7 +45,7 @@ function Play($name, $file, $arguments, $steps) {
     $deadline = (Get-Date).AddSeconds(90)
     Start-Sleep 2
     while (Get-Process SmartRenameStudio -ErrorAction SilentlyContinue) {
-        if ((Get-Date) -gt $deadline) { Get-Process SmartRenameStudio | Stop-Process -Force; throw "FAILED: '$name' did not finish" }
+        if ((Get-Date) -gt $deadline) { Show-Desktop $name; Get-Process SmartRenameStudio | Stop-Process -Force; throw "FAILED: '$name' did not finish" }
         Start-Sleep -Milliseconds 300
     }
     $want = $steps.Split(',').Count
@@ -43,10 +61,7 @@ Assert ((Get-Item $exe).VersionInfo.ProductVersion -like "$version*") "version i
 if ($OpenGL) { Copy-Item "$OpenGL\*.dll" (Split-Path $exe) }
 
 Write-Host '--- rename, then undo from History in a second process'
-New-Item -ItemType Directory $demo -Force | Out-Null
-Push-Location $root
-cargo run -q --release --locked -p srs-core --example make_demo -- $demo
-Pop-Location
+& $MakeDemo $demo
 Assert ($LASTEXITCODE -eq 0) 'demo data'
 $original = Names
 $env:SRS_DATA_DIR = Join-Path $work 'data'
