@@ -24,7 +24,8 @@ and can undo every run.
 |---|---|
 | `SmartRenameStudio-0.1.0-setup.exe` | Installer for the current user; no administrator rights. Opens `.srsw` files. |
 | `SmartRenameStudio-0.1.0-portable.exe` | One file, runs without installing. |
-| `SHA256SUMS.txt` | Checksums of both. |
+| `SHA256SUMS.txt` | Checksums of the files. |
+| `THIRD-PARTY-LICENSES.txt` | Licences of the libraries and fonts inside the app. |
 
 ### Good to know
 

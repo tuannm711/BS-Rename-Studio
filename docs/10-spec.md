@@ -72,6 +72,7 @@ independent and can swap.
 | `REL-5` | Must offer a per-user installer that needs no administrator rights and associates `.srsw`. | `smoke.ps1` installs, opens a `.srsw`, renames |
 | `REL-6` | Must leave `%APPDATA%\SmartRename` in place on uninstall. | `smoke.ps1` |
 | `REL-7` | Must publish a release when a `v*` tag is pushed, only if the tag matches `Cargo.toml` and is on `main`, with SHA-256 sums. | `release.yml` |
+| `REL-10` | Must ship the licence notices of the libraries and fonts inside the exe, generated from `Cargo.lock`. | `third_party_licenses.py` in CI |
 | `REL-8` | Must not let a control cover the text on the Settings screen at 1100×680 or larger. | Unit test, CI screenshots |
 | `REL-9` | Must let `build.ps1` work with a MinGW gcc on PATH. | Manual, on such a machine |
 

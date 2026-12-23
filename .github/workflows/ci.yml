@@ -52,6 +52,7 @@ jobs:
             target
           key: package-${{ runner.os }}-${{ hashFiles('Cargo.lock', '.cargo/config.toml') }}
       - run: cargo build --release -p srs-app --locked
+      - run: python scripts/third_party_licenses.py target/release/THIRD-PARTY-LICENSES.txt
       - name: Build the installer
         shell: pwsh
         run: |
@@ -67,6 +68,7 @@ jobs:
           New-Item -ItemType Directory dist | Out-Null
           Copy-Item target\release\SmartRenameStudio.exe "dist\SmartRenameStudio-$version-portable.exe"
           Copy-Item target\installer\SmartRenameStudio-$version-setup.exe dist
+          Copy-Item target\release\THIRD-PARTY-LICENSES.txt dist
           Get-ChildItem dist | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Tee-Object -Variable sums
           $sums | Set-Content dist\SHA256SUMS.txt
       # Runners have no GPU: Mesa's software renderer stands in for the graphics
