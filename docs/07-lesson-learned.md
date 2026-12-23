@@ -186,3 +186,8 @@ New entries are in English (project rule 2).
 - **Cause:** Mesa's `opengl32.dll` also needs `libglapi.dll`, which was not copied. After adding it, the same test passed. Windows most likely showed its missing-DLL message and waited for a click.
 - **Fix:** copy all three DLLs. When a step times out, `smoke.ps1` now lists the open windows and saves a picture of the desktop.
 - **Lesson:** a GUI failure is invisible in a text log. Save evidence on failure from the first version of the test. Keep slow builds and quick tests in separate CI jobs, so a failed test does not cost a rebuild.
+
+### L-34 · A cloud session can push branches but not tags
+- **Problem:** `git push origin v0.1.0` from a Claude Code cloud session failed with `HTTP 403` and "Everything up-to-date", although pushing `develop` and `main` worked. The last line looks like success; `git ls-remote --tags origin` shows that the tag is not there.
+- **Fix:** the project owner creates the tag on the green `main` commit, from their own machine or from GitHub's *Releases → Draft a new release* page, which `release.yml` then fills with files and notes. The GitHub API refuses the session too (`HTTP 403`), even with the owner's approval.
+- **Lesson:** plan the tag as the owner's step, and check the remote after a push instead of trusting its last line.
