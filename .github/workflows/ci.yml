@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call: # release.yml publishes exactly what this workflow built and tested
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  test:
+    name: Test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: test-${{ runner.os }}-${{ hashFiles('Cargo.lock', '.cargo/config.toml') }}
+      - run: cargo test --workspace --locked
+
+  clippy:
+    name: Clippy
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: clippy-${{ runner.os }}-${{ hashFiles('Cargo.lock', '.cargo/config.toml') }}
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  package:
+    name: Package
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: package-${{ runner.os }}-${{ hashFiles('Cargo.lock', '.cargo/config.toml') }}
+      - run: cargo build --release -p srs-app --locked
+      - run: python scripts/third_party_licenses.py target/release/THIRD-PARTY-LICENSES.txt
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --version 6.4.3 -y --no-progress }
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          & $iscc /Qp "/DAppVersion=$version" installer\SmartRenameStudio.iss
+          if ($LASTEXITCODE -ne 0) { throw 'ISCC failed' }
+      - name: Collect the release files
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item target\release\SmartRenameStudio.exe "dist\SmartRenameStudio-$version-portable.exe"
+          Copy-Item target\installer\SmartRenameStudio-$version-setup.exe dist
+          Copy-Item target\release\THIRD-PARTY-LICENSES.txt dist
+          Get-ChildItem dist | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Tee-Object -Variable sums
+          $sums | Set-Content dist\SHA256SUMS.txt
+      - run: cargo build --release --locked -p srs-core --example make_demo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: dist
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: make-demo
+          path: target/release/examples/make_demo.exe
+          if-no-files-found: error
+
+  smoke:
+    name: Run the app and the installer
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: make-demo
+          path: tools
+      # Runners have no GPU: Mesa's software renderer stands in for the graphics
+      # driver. It is used for this test only and is not part of the release.
+      - name: Software OpenGL
+        shell: pwsh
+        run: |
+          $v = '24.2.7'
+          curl.exe -fsSL --retry 3 -o mesa.7z "https://github.com/pal1000/mesa-dist-win/releases/download/$v/mesa3d-$v-release-msvc.7z"
+          if ((Get-FileHash mesa.7z).Hash -ne 'ADBB439C1BF833A1E24A735A6DEA3C3CEAF8459DFDDD811A12F5AA5C832AD3FE') { throw 'unexpected Mesa archive' }
+          7z l mesa.7z x64/*.dll
+          7z e mesa.7z -omesa x64/opengl32.dll x64/libgallium_wgl.dll x64/libglapi.dll -y | Out-Null
+      - name: Smoke test
+        shell: pwsh
+        env:
+          GALLIUM_DRIVER: llvmpipe
+        run: ./scripts/smoke.ps1 -Dist dist -MakeDemo tools/make_demo.exe -OpenGL mesa -Shots shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots
