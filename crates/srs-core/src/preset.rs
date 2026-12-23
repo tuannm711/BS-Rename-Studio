@@ -3,7 +3,7 @@
 //! rules; it never renames anything by itself.
 
 use crate::model::FileKind;
-use crate::rules::{CaseMode, Condition, ExtMode, MissingPolicy, NumPos, Rule, RuleKind, Target, UnicodeForm};
+use crate::rules::{CaseMode, Condition, ExtMode, MissingPolicy, MoveBase, NumPos, Rule, RuleKind, Target, UnicodeForm};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -64,7 +64,7 @@ impl Preset {
     pub fn requires(&self) -> Vec<String> {
         let mut v = Vec::new();
         for r in &self.rules {
-            if let RuleKind::Template { expr, .. } = &r.kind {
+            if let RuleKind::Template { expr, .. } | RuleKind::MoveTo { folder: expr, .. } = &r.kind {
                 if let Ok(t) = crate::template::parse(expr) {
                     for k in t.keys() {
                         if !v.contains(&k) {
@@ -82,7 +82,7 @@ impl Preset {
 
     pub fn summary(&self) -> String {
         for r in &self.rules {
-            if let RuleKind::Template { expr, .. } = &r.kind {
+            if let RuleKind::Template { expr, .. } | RuleKind::MoveTo { folder: expr, .. } = &r.kind {
                 return expr.clone();
             }
         }
@@ -109,6 +109,15 @@ fn tpl(expr: &str, missing: MissingPolicy) -> RuleKind {
 
 fn cond_kind(k: FileKind) -> Condition {
     Condition { kinds: vec![k], ..Default::default() }
+}
+
+/// Read a preset object. A newer format is refused by its version, before its
+/// content can fail to parse for reasons nobody would understand.
+fn from_value(v: serde_json::Value) -> Result<Preset, String> {
+    if let Some(n) = v.get("schema_version").and_then(|n| n.as_u64()).filter(|n| *n > SCHEMA_VERSION as u64) {
+        return Err(format!("schemaVersion {n} không được hỗ trợ (cần {SCHEMA_VERSION}) — mẫu do phiên bản mới hơn tạo"));
+    }
+    serde_json::from_value(v).map_err(|e| format!("Sai cấu trúc mẫu: {e}"))
 }
 
 pub fn builtin() -> Vec<Preset> {
@@ -146,6 +155,23 @@ pub fn builtin() -> Vec<Preset> {
             Category::Image,
             "Thêm kích thước điểm ảnh vào sau tên gốc.",
             vec![Rule { condition: cond_kind(FileKind::Image), ..Rule::new(1, tpl("{File.BaseName}_{Image.Width}x{Image.Height}", MissingPolicy::KeepName)) }],
+        ),
+        p(
+            "sys.photo-folders",
+            "Xếp ảnh theo năm và tháng",
+            Category::Image,
+            "Chuyển ảnh vào thư mục Năm\\Tháng theo ngày chụp. Ảnh thiếu EXIF dùng ngày sửa file. Tên file giữ nguyên.",
+            vec![Rule { condition: cond_kind(FileKind::Image), ..Rule::new(1, RuleKind::default_move_to()) }],
+        ),
+        p(
+            "sys.audio-folders",
+            "Xếp nhạc theo nghệ sĩ và album",
+            Category::Audio,
+            "Chuyển bài hát vào thư mục Nghệ sĩ\\Album. Bài thiếu tag ở lại thư mục cũ.",
+            vec![Rule {
+                condition: cond_kind(FileKind::Audio),
+                ..Rule::new(1, RuleKind::MoveTo { folder: r"{Audio.AlbumArtist|Audio.Artist}\{Audio.Album}".into(), base: MoveBase::ScanRoot, missing: MissingPolicy::KeepName })
+            }],
         ),
         p(
             "sys.audio-artist",
@@ -253,7 +279,7 @@ pub fn load_user(dir: &Path) -> (Vec<Preset>, Vec<String>) {
             if p.extension().and_then(|x| x.to_str()) != Some("json") {
                 continue;
             }
-            match std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|s| serde_json::from_str::<Preset>(&s).map_err(|e| e.to_string())) {
+            match std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|s| serde_json::from_str(&s).map_err(|e| e.to_string())).and_then(from_value) {
                 Ok(mut pr) => match pr.validate() {
                     Ok(()) => {
                         pr.builtin = false;
@@ -287,10 +313,9 @@ pub fn delete_user(dir: &Path, id: &str) -> Result<(), String> {
 /// Import: accepts one preset object or an array. Every preset is validated.
 pub fn import_json(text: &str) -> Result<Vec<Preset>, String> {
     let v: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("JSON không hợp lệ: {e}"))?;
-    let list: Vec<Preset> = if v.is_array() {
-        serde_json::from_value(v).map_err(|e| format!("Sai cấu trúc mẫu: {e}"))?
-    } else {
-        vec![serde_json::from_value(v).map_err(|e| format!("Sai cấu trúc mẫu: {e}"))?]
+    let list: Vec<Preset> = match v {
+        serde_json::Value::Array(a) => a.into_iter().map(from_value).collect::<Result<_, _>>()?,
+        one => vec![from_value(one)?],
     };
     for p in &list {
         p.validate()?;

@@ -26,8 +26,18 @@ pub struct JItem {
     pub mtime_ns: Option<i64>,
 }
 
+/// Journal format. Version 1 is the format of the development builds, which had no
+/// version field. Version 2 adds the folder steps and their records.
+pub const SCHEMA_VERSION: u32 = 2;
+
+fn first_version() -> u32 {
+    1
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RunHeader {
+    #[serde(default = "first_version")]
+    pub schema_version: u32,
     pub run_id: String,
     pub kind: RunKind,
     pub created: String,
@@ -67,6 +77,12 @@ pub enum Record {
     RollbackDone { step: usize },
     RollbackFail { step: usize, error: String },
     SkipUnit { unit: usize, reason: String },
+    /// The folder was created by this run.
+    Made { step: usize, identity: Option<FileIdentity> },
+    /// The folder was already there, so this run did not create it.
+    Existed { step: usize },
+    /// A folder that should have been removed holds something and stays.
+    Kept { step: usize },
     Reconcile { step: usize, state: Reconciled },
     End { status: String, finished: String },
 }
@@ -106,11 +122,26 @@ impl Journal {
     }
 }
 
+/// Refuse a journal written by a newer version before trying to understand it.
+fn check_version(first_line: &str) -> io::Result<()> {
+    let v = serde_json::from_str::<serde_json::Value>(first_line).ok().and_then(|v| v.get("schema_version").and_then(|v| v.as_u64()));
+    match v {
+        Some(v) if v > SCHEMA_VERSION as u64 => Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            format!("Nhật ký do phiên bản mới hơn ghi (định dạng {v}) — hãy cập nhật ứng dụng / Written by a newer version (format {v})"),
+        )),
+        _ => Ok(()),
+    }
+}
+
 /// Read a journal. Lines that fail to parse at the end are ignored (torn write);
 /// a broken line in the middle is an error.
 pub fn read(path: &Path) -> io::Result<(RunHeader, Vec<Record>)> {
     let f = File::open(path)?;
     let lines: Vec<String> = BufReader::new(f).lines().collect::<Result<_, _>>()?;
+    if let Some(first) = lines.first() {
+        check_version(first)?;
+    }
     let mut recs = Vec::new();
     let n = lines.len();
     for (i, l) in lines.iter().enumerate() {
@@ -146,6 +177,7 @@ mod tests {
     fn roundtrip_and_torn_line() {
         let d = tempfile::tempdir().unwrap();
         let h = RunHeader {
+            schema_version: SCHEMA_VERSION,
             run_id: "run-test".into(),
             kind: RunKind::Rename,
             created: "now".into(),
@@ -168,5 +200,18 @@ mod tests {
         let (h2, recs) = read(&p).unwrap();
         assert_eq!(h2, h);
         assert_eq!(recs, vec![Record::Intent { step: 0 }, Record::Done { step: 0 }]);
+    }
+
+    #[test]
+    fn versions() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("x.jsonl");
+        let head = |v: &str| format!("{{\"t\":\"Run\",{v}\"run_id\":\"r\",\"kind\":\"Rename\",\"created\":\"\",\"label\":\"\",\"workspace\":\"\",\"rule_summary\":\"\",\"source_run\":null,\"items\":[],\"steps\":[],\"units\":[]}}\n");
+        std::fs::write(&p, head("")).unwrap();
+        assert_eq!(read(&p).unwrap().0.schema_version, 1);
+        std::fs::write(&p, head("\"schema_version\":2,")).unwrap();
+        assert_eq!(read(&p).unwrap().0.schema_version, 2);
+        std::fs::write(&p, head("\"schema_version\":3,\"new_field\":1,")).unwrap();
+        assert_eq!(read(&p).unwrap_err().kind(), io::ErrorKind::Unsupported);
     }
 }

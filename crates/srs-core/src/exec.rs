@@ -5,11 +5,16 @@
 //! preview is skipped. If a step fails, the completed steps of that unit are
 //! rolled back in reverse order, so a chain or swap never ends half-done.
 //! Cancelling stops between units, never inside one.
+//!
+//! Folder steps create the folders a move needs. A folder that is still empty at
+//! the end of the run (its files were skipped, or the run was stopped) is removed
+//! again, so a run never leaves an empty folder behind.
 
 use crate::fsops::{self, FileIdentity};
 use crate::journal::{JItem, Journal, Record, RunHeader, RunKind};
-use crate::plan::{Plan, StepKind};
-use std::collections::HashMap;
+use crate::lock::RunLock;
+use crate::plan::{self, Level, Plan, StepKind, UnitKind};
+use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -75,6 +80,10 @@ pub struct ExecReport {
     pub via_temp: usize,
     pub cancelled: bool,
     pub elapsed_ms: u128,
+    /// Folders this run created that still exist at its end.
+    pub created_dirs: Vec<PathBuf>,
+    /// Folders an undo wanted to remove but kept, because they are not empty.
+    pub kept_dirs: Vec<PathBuf>,
 }
 
 fn verify(item: &ExecItem) -> Result<(), (String, String)> {
@@ -82,6 +91,11 @@ fn verify(item: &ExecItem) -> Result<(), (String, String)> {
         Ok(m) => m,
         Err(_) => return Err(("Không còn thấy file nguồn".into(), "Source file no longer exists".into())),
     };
+    if let (Some(from), Some(to)) = (item.from.parent(), item.to.parent()) {
+        if from != to && plan::new_levels(from, to).iter().any(|l| plan::real_level(l) == Level::Link) {
+            return Err(("Thư mục đích đi qua một liên kết — không đi theo".into(), "The destination goes through a link — not followed".into()));
+        }
+    }
     if let Some(expected) = item.identity {
         match fsops::identity(&item.from) {
             Ok(id) if id == expected => {}
@@ -101,10 +115,65 @@ fn verify(item: &ExecItem) -> Result<(), (String, String)> {
     Ok(())
 }
 
+fn is_empty_dir(p: &Path) -> bool {
+    std::fs::read_dir(fsops::long_path(p)).map(|mut r| r.next().is_none()).unwrap_or(false)
+}
+
+/// Create or remove the folders of one unit. Returns the folder that could not
+/// be created, with the reason.
+fn run_folder_unit(j: &mut Journal, plan: &Plan, u: usize, report: &mut ExecReport, made: &mut Vec<usize>) -> io::Result<Option<(PathBuf, String, String)>> {
+    let unit = &plan.units[u];
+    for gi in unit.first_step..unit.first_step + unit.step_count {
+        let s = &plan.steps[gi];
+        if s.kind == StepKind::RemoveDir {
+            if !fsops::exists(&s.to) {
+                continue;
+            }
+            if !is_empty_dir(&s.to) {
+                j.append(&Record::Kept { step: gi }, true)?;
+                report.kept_dirs.push(s.to.clone());
+                continue;
+            }
+            j.append(&Record::Intent { step: gi }, true)?;
+            // `remove_dir` refuses a folder that is not empty, whatever happened since.
+            match std::fs::remove_dir(fsops::long_path(&s.to)) {
+                Ok(()) => j.append(&Record::Done { step: gi }, true)?,
+                Err(_) => {
+                    j.append(&Record::Kept { step: gi }, true)?;
+                    report.kept_dirs.push(s.to.clone());
+                }
+            }
+            continue;
+        }
+        if plan::real_level(&s.to) == Level::Folder {
+            j.append(&Record::Existed { step: gi }, false)?;
+            continue;
+        }
+        j.append(&Record::Intent { step: gi }, true)?;
+        match std::fs::create_dir(fsops::long_path(&s.to)) {
+            Ok(()) => {
+                j.append(&Record::Made { step: gi, identity: fsops::identity(&s.to).ok() }, true)?;
+                made.push(gi);
+            }
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists && plan::real_level(&s.to) == Level::Folder => j.append(&Record::Existed { step: gi }, true)?,
+            Err(e) => {
+                let (vi, en) = fsops::explain(&e);
+                j.append(&Record::Fail { step: gi, error: vi.clone() }, true)?;
+                return Ok(Some((s.to.clone(), format!("Không tạo được thư mục: {vi}"), format!("Could not create the folder: {en}"))));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// Run a plan. Fails with a [`crate::lock::is_busy`] error, before touching
+/// anything, when another run is in progress.
 pub fn execute(req: ExecRequest, journal_dir: &Path, cancel: &AtomicBool, on_progress: &mut dyn FnMut(&Progress)) -> io::Result<ExecReport> {
     let started = Instant::now();
+    let _lock = RunLock::acquire(journal_dir)?;
     let run_id = crate::journal::new_run_id();
     let header = RunHeader {
+        schema_version: crate::journal::SCHEMA_VERSION,
         run_id: run_id.clone(),
         kind: req.kind,
         created: chrono::Local::now().to_rfc3339(),
@@ -127,10 +196,31 @@ pub fn execute(req: ExecRequest, journal_dir: &Path, cancel: &AtomicBool, on_pro
     let items_total = req.items.len();
     let mut prog = Progress { steps_done: 0, steps_total, items_done: 0, items_total, current: String::new(), via_temp: 0, failed: 0 };
 
+    let mut made: Vec<usize> = Vec::new();
+    let mut no_folder: Vec<(PathBuf, String, String)> = Vec::new();
+
     for (u, unit) in req.plan.units.iter().enumerate() {
         if cancel.load(Ordering::SeqCst) {
             report.cancelled = true;
             break;
+        }
+        if unit.kind == UnitKind::Folder {
+            if let Some(f) = run_folder_unit(&mut j, &req.plan, u, &mut report, &mut made)? {
+                no_folder.push(f);
+            }
+            prog.steps_done += unit.step_count;
+            on_progress(&prog);
+            continue;
+        }
+        // 0. a folder this unit needs could not be created
+        let lost = no_folder.iter().find(|(d, _, _)| unit.items.iter().filter_map(|id| by_id.get(id)).any(|it| it.to.starts_with(d)));
+        if let Some((_, vi, en)) = lost {
+            j.append(&Record::SkipUnit { unit: u, reason: vi.clone() }, true)?;
+            report.failed.extend(unit.items.iter().map(|id| (*id, vi.clone(), en.clone())));
+            prog.failed += 1;
+            prog.steps_done += unit.step_count;
+            on_progress(&prog);
+            continue;
         }
         // 1. verify every item of the unit still matches the preview
         let mut problem = None;
@@ -220,6 +310,23 @@ pub fn execute(req: ExecRequest, journal_dir: &Path, cancel: &AtomicBool, on_pro
             }
         }
     }
+    // Folders that ended up empty go away again, deepest first.
+    let mut removed: HashSet<usize> = HashSet::new();
+    for &gi in made.iter().rev() {
+        let dir = &req.plan.steps[gi].to;
+        if !is_empty_dir(dir) {
+            continue;
+        }
+        j.append(&Record::RollbackIntent { step: gi }, true)?;
+        match std::fs::remove_dir(fsops::long_path(dir)) {
+            Ok(()) => {
+                j.append(&Record::RollbackDone { step: gi }, true)?;
+                removed.insert(gi);
+            }
+            Err(e) => j.append(&Record::RollbackFail { step: gi, error: fsops::explain(&e).0 }, true)?,
+        }
+    }
+    report.created_dirs = made.iter().filter(|gi| !removed.contains(gi)).map(|&gi| req.plan.steps[gi].to.clone()).collect();
     let status = if report.cancelled {
         "cancelled"
     } else if report.failed.is_empty() && report.skipped.is_empty() {
@@ -245,7 +352,7 @@ mod tests {
             if !p.exists() {
                 std::fs::write(&p, from.as_bytes()).unwrap();
             }
-            props.push(Proposal { id: i as u64 + 1, source: p, new_name: to.to_string(), is_dir: false });
+            props.push(Proposal { id: i as u64 + 1, source: p, new_name: to.to_string(), is_dir: false, dest_dir: None });
         }
         (d, props)
     }

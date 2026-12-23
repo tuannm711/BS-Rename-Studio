@@ -47,11 +47,13 @@ impl Default for WorkspaceFile {
 impl WorkspaceFile {
     pub fn load(p: &Path) -> Result<WorkspaceFile, String> {
         let text = std::fs::read_to_string(p).map_err(|e| format!("Không đọc được workspace: {e}"))?;
-        let w: WorkspaceFile = serde_json::from_str(&text).map_err(|e| format!("Workspace hỏng: {e}"))?;
-        if w.schema_version != SCHEMA_VERSION {
-            return Err(format!("Phiên bản workspace {} không được hỗ trợ", w.schema_version));
+        // The version comes first: a newer file can hold rules this version cannot parse.
+        let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("Workspace hỏng: {e}"))?;
+        match v.get("schema_version").and_then(|n| n.as_u64()) {
+            Some(n) if n != SCHEMA_VERSION as u64 => return Err(format!("Phiên bản workspace {n} không được hỗ trợ")),
+            _ => {}
         }
-        Ok(w)
+        serde_json::from_value(v).map_err(|e| format!("Workspace hỏng: {e}"))
     }
 
     pub fn save(&self, p: &Path) -> Result<(), String> {

@@ -5,9 +5,14 @@
 //! outcome is *interrupted*. Undo and resume stay blocked until the user runs
 //! "Đối chiếu ổ đĩa", which records what is really on disk. Nothing is ever
 //! repaired automatically.
+//!
+//! A run that is still executing also has no end record. It is told apart by the
+//! run lock ([`crate::lock`]) and shown as *in progress*.
 
 use crate::exec::{mtime_ns, ExecItem, ExecRequest};
-use crate::fsops;
+use crate::fsops::{self, FileIdentity};
+use crate::lock;
+use crate::names::fold_path;
 use crate::journal::{self, Journal, Reconciled, Record, RunHeader, RunKind};
 use crate::plan::{self, Check, Proposal, StepKind};
 use std::collections::HashMap;
@@ -25,6 +30,12 @@ pub enum StepState {
     RollbackFailed(String),
     Skipped(String),
     Reconciled(Reconciled),
+    /// Folder step: created by this run.
+    Made(Option<FileIdentity>),
+    /// Folder step: it was already there.
+    Existed,
+    /// Folder step: not removed, because it is not empty.
+    Kept,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,6 +46,8 @@ pub enum RunStatus {
     /// No end record and uncertain steps → blocked until reconciled.
     Interrupted,
     Reconciled,
+    /// Another window (or this one) is executing it right now.
+    InProgress,
 }
 
 impl RunStatus {
@@ -45,6 +58,7 @@ impl RunStatus {
             RunStatus::Cancelled => "Đã dừng",
             RunStatus::Interrupted => "Gián đoạn",
             RunStatus::Reconciled => "Đã đối chiếu",
+            RunStatus::InProgress => "Đang chạy",
         }
     }
     pub fn label_en(self) -> &'static str {
@@ -54,6 +68,7 @@ impl RunStatus {
             RunStatus::Cancelled => "Stopped",
             RunStatus::Interrupted => "Interrupted",
             RunStatus::Reconciled => "Reconciled",
+            RunStatus::InProgress => "In progress",
         }
     }
 }
@@ -75,6 +90,8 @@ pub struct RunInfo {
     pub end: Option<(String, String)>,
     pub undone_by: Option<String>,
     pub resumed_by: Option<String>,
+    /// Set by [`list_runs`]: the run lock is held and this is the newest run.
+    pub in_progress: bool,
 }
 
 impl RunInfo {
@@ -84,6 +101,7 @@ impl RunInfo {
             Some((s, _)) if s == "completed" => RunStatus::Completed,
             Some((s, _)) if s == "cancelled" => RunStatus::Cancelled,
             Some(_) => RunStatus::Partial,
+            None if self.in_progress => RunStatus::InProgress,
             None => RunStatus::Interrupted,
         }
     }
@@ -99,16 +117,30 @@ impl RunInfo {
     fn step_done(&self, i: usize) -> Option<bool> {
         match &self.steps[i] {
             StepState::Done | StepState::RollbackFailed(_) => Some(true),
-            StepState::Reconciled(Reconciled::Done) => Some(true),
+            StepState::Made(_) | StepState::Reconciled(Reconciled::Done) => Some(true),
             StepState::Reconciled(Reconciled::NotDone) => Some(false),
             StepState::Reconciled(Reconciled::Unknown) | StepState::Uncertain => None,
             _ => Some(false),
         }
     }
 
+    /// Folders this run created and did not remove again, in creation order.
+    pub fn created_dirs(&self) -> Vec<(PathBuf, Option<FileIdentity>)> {
+        let steps = self.header.steps.iter().enumerate().filter(|(_, s)| s.kind == StepKind::MakeDir);
+        steps
+            .filter(|(i, _)| self.step_done(*i) == Some(true))
+            .map(|(i, s)| (s.to.clone(), if let StepState::Made(id) = &self.steps[i] { *id } else { None }))
+            .collect()
+    }
+
+    /// Folders an undo had to keep because they are not empty.
+    pub fn kept_dirs(&self) -> Vec<PathBuf> {
+        self.header.steps.iter().zip(&self.steps).filter(|(_, st)| **st == StepState::Kept).map(|(s, _)| s.to.clone()).collect()
+    }
+
     /// Location of one item from the journal alone.
     pub fn location(&self, item: u64) -> Location {
-        let steps: Vec<usize> = self.header.steps.iter().enumerate().filter(|(_, s)| s.item == item).map(|(i, _)| i).collect();
+        let steps: Vec<usize> = self.header.steps.iter().enumerate().filter(|(_, s)| s.item == item && !s.kind.is_folder()).map(|(i, _)| i).collect();
         let mut loc = Location::Original;
         for i in steps {
             match self.step_done(i) {
@@ -129,7 +161,7 @@ impl RunInfo {
     /// (same rules as [`RunInfo::location`]).
     pub fn location_map(&self) -> HashMap<u64, Location> {
         let mut m: HashMap<u64, Location> = self.header.items.iter().map(|it| (it.id, Location::Original)).collect();
-        for (i, s) in self.header.steps.iter().enumerate() {
+        for (i, s) in self.header.steps.iter().enumerate().filter(|(_, s)| !s.kind.is_folder()) {
             let cur = m.entry(s.item).or_insert(Location::Original);
             if *cur == Location::Unknown {
                 continue;
@@ -238,12 +270,15 @@ fn load(path: &Path) -> io::Result<RunInfo> {
                     }
                 }
             }
+            Record::Made { step, identity } if step < steps.len() => steps[step] = StepState::Made(identity),
+            Record::Existed { step } if step < steps.len() => steps[step] = StepState::Existed,
+            Record::Kept { step } if step < steps.len() => steps[step] = StepState::Kept,
             Record::Reconcile { step, state } if step < steps.len() => steps[step] = StepState::Reconciled(state),
             Record::End { status, finished } => end = Some((status, finished)),
             _ => {}
         }
     }
-    Ok(RunInfo { path: path.to_path_buf(), header, steps, end, undone_by: None, resumed_by: None })
+    Ok(RunInfo { path: path.to_path_buf(), header, steps, end, undone_by: None, resumed_by: None, in_progress: false })
 }
 
 /// All runs, newest first. Unreadable journals are returned as errors next to the list.
@@ -275,7 +310,17 @@ pub fn list_runs(dir: &Path) -> (Vec<RunInfo>, Vec<(PathBuf, String)>) {
             }
         }
     }
-    runs.sort_by(|a, b| b.header.run_id.cmp(&a.header.run_id));
+    // By creation time: run ids only count seconds, and two runs can share one.
+    let created = |r: &RunInfo| chrono::DateTime::parse_from_rfc3339(&r.header.created).ok();
+    runs.sort_by(|a, b| created(b).cmp(&created(a)).then_with(|| b.header.run_id.cmp(&a.header.run_id)));
+    if runs.first().is_some_and(|r| r.end.is_none()) && lock::held(dir) {
+        // Read it again: it may have ended since the list was read.
+        if let Ok(now) = load(&runs[0].path) {
+            runs[0].steps = now.steps;
+            runs[0].end = now.end;
+        }
+        runs[0].in_progress = true;
+    }
     (runs, bad)
 }
 
@@ -328,6 +373,13 @@ pub fn inspect(run: &RunInfo) -> Vec<DiskFinding> {
     let mut out = Vec::new();
     for i in run.uncertain_steps() {
         let s = &run.header.steps[i];
+        if s.kind.is_folder() {
+            let there = plan::real_level(&s.to) == plan::Level::Folder;
+            let done = there == (s.kind == StepKind::MakeDir);
+            let vi = if there { format!("Thư mục đang có trên ổ đĩa: {}", s.to.display()) } else { format!("Không có thư mục: {}", s.to.display()) };
+            out.push(DiskFinding { step: i, state: if done { Reconciled::Done } else { Reconciled::NotDone }, vi });
+            continue;
+        }
         let ident = run.header.item(s.item).and_then(|it| it.identity);
         let at = |p: &Path| -> bool {
             match (ident, fsops::identity(p)) {
@@ -348,8 +400,10 @@ pub fn inspect(run: &RunInfo) -> Vec<DiskFinding> {
     out
 }
 
-/// Record the findings in the journal and close the run as "reconciled".
+/// Record the findings in the journal and close the run as "reconciled". Refused
+/// while a run is in progress, since that run could be this one.
 pub fn reconcile(run: &RunInfo, findings: &[DiskFinding]) -> io::Result<()> {
+    let _lock = lock::RunLock::acquire(run.path.parent().unwrap_or(Path::new("")))?;
     let mut j = Journal::open_append(&run.path)?;
     for f in findings {
         j.append(&Record::Reconcile { step: f.step, state: f.state }, true)?;
@@ -380,8 +434,52 @@ fn same_identity(p: &Path, expected: Option<fsops::FileIdentity>) -> bool {
     }
 }
 
-fn build(kind: RunKind, run: &RunInfo, candidates: Vec<(u64, PathBuf, String, bool)>, mut blocked: Vec<Blocked>, label: String) -> Prepared {
-    let props: Vec<Proposal> = candidates.iter().map(|(id, src, name, is_dir)| Proposal { id: *id, source: src.clone(), new_name: name.clone(), is_dir: *is_dir }).collect();
+/// Where paths of a run are now. A run renames files before the folders above
+/// them, so a journalled path can go through a folder that has a new name since.
+struct Moved {
+    /// Original path of an item that is not at its old name → its current name.
+    renamed: HashMap<String, String>,
+}
+
+impl Moved {
+    fn new(run: &RunInfo, locs: &HashMap<u64, Location>) -> Moved {
+        let mut renamed = HashMap::new();
+        for it in &run.header.items {
+            let now = match locs.get(&it.id) {
+                Some(Location::Target) => file_name(&it.to),
+                Some(Location::Temp(t)) => file_name(t),
+                _ => continue,
+            };
+            renamed.insert(fold_path(&it.from), now);
+        }
+        Moved { renamed }
+    }
+
+    fn dir(&self, p: &Path) -> PathBuf {
+        match (p.parent(), p.file_name()) {
+            (Some(up), Some(name)) => self.dir(up).join(self.renamed.get(&fold_path(p)).map(std::ffi::OsString::from).unwrap_or_else(|| name.to_os_string())),
+            _ => p.to_path_buf(),
+        }
+    }
+
+    /// The path today of an item journalled at `p`.
+    fn path(&self, p: &Path) -> PathBuf {
+        self.dir(p.parent().unwrap_or(Path::new(""))).join(p.file_name().unwrap_or_default())
+    }
+}
+
+/// One item to move: id, where it is, where it goes, is it a folder.
+type Candidate = (u64, PathBuf, PathBuf, bool);
+
+fn is_dir(p: &Path) -> bool {
+    std::fs::symlink_metadata(fsops::long_path(p)).map(|m| m.is_dir()).unwrap_or(false)
+}
+
+fn build(kind: RunKind, run: &RunInfo, candidates: Vec<Candidate>, remove: &[PathBuf], mut blocked: Vec<Blocked>, label: String) -> Prepared {
+    let props: Vec<Proposal> = candidates
+        .into_iter()
+        .map(|(id, source, to, is_dir)| Proposal { id, source, new_name: file_name(&to), is_dir, dest_dir: to.parent().map(Path::to_path_buf) })
+        .collect();
     let disk = plan::RealDisk::new();
     let checks = plan::validate(&props, &disk);
     let mut valid = Vec::new();
@@ -393,7 +491,8 @@ fn build(kind: RunKind, run: &RunInfo, candidates: Vec<(u64, PathBuf, String, bo
         }
     }
     let tag = format!("{:04x}", (std::process::id() ^ valid.len() as u32) & 0xffff);
-    let plan = plan::build_plan(&valid, &disk, &tag);
+    let mut plan = plan::build_plan(&valid, &disk, &tag);
+    plan.push_folders(remove, StepKind::RemoveDir);
     let mut items = Vec::new();
     let mut restorable = Vec::new();
     for p in &valid {
@@ -427,6 +526,10 @@ fn file_name(p: &Path) -> String {
     p.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
+fn in_progress_error() -> (String, String) {
+    ("Lần chạy này đang được thực hiện — hãy đợi chạy xong".into(), "This run is still in progress — wait until it is done".into())
+}
+
 /// Prepare an undo: only items that are still exactly where (and what) the
 /// journal says are moved back; everything else is reported and left alone.
 /// Prepare the undo of `run` and of everything that continued it (`chain`
@@ -439,6 +542,9 @@ pub fn prepare_undo(run: &RunInfo, chain: &[RunInfo]) -> Result<Prepared, (Strin
             format!("This resume belongs to run {src} — undo the original run to revert everything"),
         ));
     }
+    if run.in_progress && run.end.is_none() {
+        return Err(in_progress_error());
+    }
     if run.needs_reconcile() {
         return Err(("Lần chạy bị gián đoạn — hãy đối chiếu ổ đĩa trước khi hoàn tác".into(), "Interrupted run — reconcile with the disk before undo".into()));
     }
@@ -448,20 +554,25 @@ pub fn prepare_undo(run: &RunInfo, chain: &[RunInfo]) -> Result<Prepared, (Strin
     let mut cands = Vec::new();
     let mut blocked = Vec::new();
     let locs = run.locations_after(chain);
+    let moved = Moved::new(run, &locs);
     for it in &run.header.items {
-        let is_dir = std::fs::symlink_metadata(fsops::long_path(&it.to)).map(|m| m.is_dir()).unwrap_or(false);
+        let now = moved.path(&it.to);
+        let back = moved.path(&it.from);
         match locs.get(&it.id).cloned().unwrap_or(Location::Unknown) {
             Location::Original => {}
             Location::Target => {
-                if same_identity(&it.to, it.identity) {
-                    cands.push((it.id, it.to.clone(), file_name(&it.from), is_dir));
+                if same_identity(&now, it.identity) {
+                    let d = is_dir(&now);
+                    cands.push((it.id, now, back, d));
                 } else {
                     blocked.push(Blocked { id: it.id, name: file_name(&it.to), vi: "Đã đổi khác sau lần chạy — giữ nguyên".into(), en: "Changed since the run — kept".into() });
                 }
             }
             Location::Temp(t) => {
+                let t = moved.path(&t);
                 if same_identity(&t, it.identity) {
-                    cands.push((it.id, t.clone(), file_name(&it.from), is_dir));
+                    let d = is_dir(&t);
+                    cands.push((it.id, t, back, d));
                 } else {
                     blocked.push(Blocked { id: it.id, name: file_name(&t), vi: "Không thấy file ở tên tạm — giữ nguyên".into(), en: "Not found at the temporary name — kept".into() });
                 }
@@ -469,13 +580,25 @@ pub fn prepare_undo(run: &RunInfo, chain: &[RunInfo]) -> Result<Prepared, (Strin
             Location::Unknown => blocked.push(Blocked { id: it.id, name: file_name(&it.from), vi: "Không rõ vị trí sau khi đối chiếu — giữ nguyên".into(), en: "Location unknown after reconcile — kept".into() }),
         }
     }
+    // Folders this run and its resumes created, deepest first. Each one is removed
+    // only if it is empty by then; one that was replaced since is not ours.
+    let mut remove: Vec<PathBuf> = Vec::new();
+    for (d, id) in std::iter::once(run).chain(chain.iter().filter(|r| r.header.kind == RunKind::Resume)).flat_map(|r| r.created_dirs()) {
+        if plan::real_level(&d) == plan::Level::Folder && same_identity(&d, id) && !remove.contains(&d) {
+            remove.push(d);
+        }
+    }
+    remove.sort_by_key(|d| std::cmp::Reverse(d.components().count()));
     let label = format!("Hoàn tác {}", run.header.run_id);
-    Ok(build(RunKind::Undo, run, cands, blocked, label))
+    Ok(build(RunKind::Undo, run, cands, &remove, blocked, label))
 }
 
 /// Prepare a resume of a reconciled/partial run: items still at their original
 /// name (same identity) are planned again towards their target.
 pub fn prepare_resume(run: &RunInfo) -> Result<Prepared, (String, String)> {
+    if run.in_progress && run.end.is_none() {
+        return Err(in_progress_error());
+    }
     if run.needs_reconcile() {
         return Err(("Lần chạy bị gián đoạn — hãy đối chiếu ổ đĩa trước khi tiếp tục".into(), "Interrupted run — reconcile first".into()));
     }
@@ -498,19 +621,23 @@ pub fn prepare_resume(run: &RunInfo) -> Result<Prepared, (String, String)> {
         })
         .collect();
     let locs = run.location_map();
+    let moved = Moved::new(run, &locs);
     for it in &run.header.items {
         match locs.get(&it.id).cloned().unwrap_or(Location::Unknown) {
             Location::Original => {
-                if same_identity(&it.from, it.identity) {
-                    let is_dir = std::fs::symlink_metadata(fsops::long_path(&it.from)).map(|m| m.is_dir()).unwrap_or(false);
-                    cands.push((it.id, it.from.clone(), file_name(&it.to), is_dir));
+                let now = moved.path(&it.from);
+                if same_identity(&now, it.identity) {
+                    let d = is_dir(&now);
+                    cands.push((it.id, now, moved.path(&it.to), d));
                 } else {
                     blocked.push(Blocked { id: it.id, name: file_name(&it.from), vi: "Không còn là file cũ — bỏ qua".into(), en: "No longer the same file — skipped".into() });
                 }
             }
             Location::Temp(t) => {
+                let t = moved.path(&t);
                 if same_identity(&t, it.identity) {
-                    cands.push((it.id, t.clone(), file_name(&it.to), false));
+                    let d = is_dir(&t);
+                    cands.push((it.id, t, moved.path(&it.to), d));
                 }
             }
             Location::Target => {}
@@ -519,7 +646,7 @@ pub fn prepare_resume(run: &RunInfo) -> Result<Prepared, (String, String)> {
     }
     let _ = failed_items;
     let label = format!("Tiếp tục {}", run.header.run_id);
-    Ok(build(RunKind::Resume, run, cands, blocked, label))
+    Ok(build(RunKind::Resume, run, cands, &[], blocked, label))
 }
 
 /// Remove journals older than `days` (only completed/undone ones).
@@ -528,7 +655,7 @@ pub fn prune(dir: &Path, days: u32) -> usize {
     let cutoff = chrono::Local::now() - chrono::Duration::days(days as i64);
     let mut n = 0;
     for r in runs {
-        if r.needs_reconcile() {
+        if r.end.is_none() {
             continue;
         }
         if let Ok(t) = chrono::DateTime::parse_from_rfc3339(&r.header.created) {
@@ -554,7 +681,7 @@ mod tests {
             if !p.exists() {
                 std::fs::write(&p, a.as_bytes()).unwrap();
             }
-            props.push(Proposal { id: i as u64 + 1, source: p, new_name: b.to_string(), is_dir: false });
+            props.push(Proposal { id: i as u64 + 1, source: p, new_name: b.to_string(), is_dir: false, dest_dir: None });
         }
         let disk = RealDisk::new();
         assert!(validate(&props, &disk).iter().all(|c| c.is_ok()));
