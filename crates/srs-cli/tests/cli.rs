@@ -189,7 +189,9 @@ fn the_lock_works_across_processes() {
 /// interrupted, and checking the disk, resuming and undoing bring every file back.
 #[test]
 fn a_killed_run_can_be_recovered() {
-    let names: Vec<String> = (0..3000).map(|i| format!("{i:04}.txt")).collect();
+    // SRS_TEST_FILES=20000 for the large run before a release
+    let count = std::env::var("SRS_TEST_FILES").ok().and_then(|n| n.parse().ok()).unwrap_or(3000);
+    let names: Vec<String> = (0..count).map(|i| format!("{i:04}.txt")).collect();
     let e = env(&names.iter().map(|s| s.as_str()).collect::<Vec<_>>());
     let rules = vec![
         Rule::new(1, RuleKind::MoveTo { folder: r"{File.Ext}\in".into(), base: MoveBase::ScanRoot, missing: MissingPolicy::Error }),

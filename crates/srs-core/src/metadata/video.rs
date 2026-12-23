@@ -1,6 +1,7 @@
 //! Video container reader (no external tools): ISO-BMFF (MP4/MOV/M4V/3GP),
 //! Matroska/WebM (EBML) and AVI (RIFF). Reads only header structures.
 
+use crate::lang::{tr, trs};
 use super::{MetaValue, Sink};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -9,11 +10,11 @@ use std::path::Path;
 const MAX_BOX: u64 = 64 * 1024 * 1024;
 
 pub(super) fn read(path: &Path, s: &mut Sink) -> Result<(), String> {
-    let mut f = File::open(path).map_err(|e| format!("Không mở được file: {e}"))?;
+    let mut f = File::open(path).map_err(|e| trs(format!("Không mở được file: {e}"), format!("Cannot open the file: {e}")))?;
     let mut head = [0u8; 12];
     let n = f.read(&mut head).map_err(|e| e.to_string())?;
     if n < 12 {
-        return Err("File video quá ngắn".into());
+        return Err(tr("File video quá ngắn", "The video file is too short").into());
     }
     f.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
     if &head[0..4] == b"RIFF" && &head[8..12] == b"AVI " {
@@ -25,7 +26,7 @@ pub(super) fn read(path: &Path, s: &mut Sink) -> Result<(), String> {
     if &head[4..8] == b"ftyp" || &head[4..8] == b"moov" || &head[4..8] == b"wide" || &head[4..8] == b"mdat" || &head[4..8] == b"free" {
         return mp4(&mut f, s);
     }
-    Err("Chưa hỗ trợ đọc thông số của định dạng video này".into())
+    Err(tr("Chưa hỗ trợ đọc thông số của định dạng video này", "This video format is not supported").into())
 }
 
 // ---------------------------------------------------------------- MP4 / MOV
@@ -94,17 +95,17 @@ fn mp4(f: &mut File, s: &mut Sink) -> Result<(), String> {
         if &h[4..8] == b"moov" {
             let body = size - hdr;
             if body > MAX_BOX {
-                return Err("Hộp moov quá lớn".into());
+                return Err(tr("Hộp moov quá lớn", "The moov box is too large").into());
             }
             let mut buf = vec![0u8; body as usize];
             f.seek(SeekFrom::Start(pos + hdr)).map_err(|e| e.to_string())?;
-            f.read_exact(&mut buf).map_err(|e| format!("moov bị cắt cụt: {e}"))?;
+            f.read_exact(&mut buf).map_err(|e| trs(format!("moov bị cắt cụt: {e}"), format!("The moov box is cut short: {e}")))?;
             moov = Some(buf);
             break;
         }
         pos += size;
     }
-    let moov = moov.ok_or("Không tìm thấy hộp moov (file chưa ghi xong hoặc hỏng)")?;
+    let moov = moov.ok_or(tr("Không tìm thấy hộp moov (file chưa ghi xong hoặc hỏng)", "No moov box (unfinished or damaged file)"))?;
     let src = "MP4/MOV";
     for (t, p) in boxes(&moov) {
         if &t == b"mvhd" {
@@ -256,7 +257,7 @@ fn elems(buf: &[u8]) -> Vec<(u64, &[u8])> {
 
 fn mkv(f: &mut File, s: &mut Sink) -> Result<(), String> {
     let len = f.metadata().map_err(|e| e.to_string())?.len();
-    let bad = || "Cấu trúc Matroska không hợp lệ".to_string();
+    let bad = || tr("Cấu trúc Matroska không hợp lệ", "Invalid Matroska structure").to_string();
     // EBML header
     let (id, _) = read_vint(f, true).ok_or_else(bad)?;
     if id != 0x1A45DFA3 {
@@ -352,11 +353,11 @@ fn avi(f: &mut File, s: &mut Sink) -> Result<(), String> {
     let mut buf = vec![0u8; 64 * 1024];
     let n = f.read(&mut buf).map_err(|e| e.to_string())?;
     buf.truncate(n);
-    let pos = buf.windows(4).position(|w| w == b"avih").ok_or("Không thấy khối avih")?;
+    let pos = buf.windows(4).position(|w| w == b"avih").ok_or(tr("Không thấy khối avih", "No avih block"))?;
     let p = &buf[pos + 8..];
     let le = |o: usize| p.get(o..o + 4).map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]]));
     let (Some(us), Some(frames), Some(w), Some(h)) = (le(0), le(16), le(32), le(36)) else {
-        return Err("Khối avih bị cắt cụt".into());
+        return Err(tr("Khối avih bị cắt cụt", "The avih block is cut short").into());
     };
     let src = "AVI";
     if w > 0 && h > 0 {

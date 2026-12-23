@@ -5,6 +5,7 @@
 //! in list order before evaluation, so the result is deterministic and the same
 //! for preview and execution.
 
+use crate::lang::{tr, trs};
 use crate::metadata::{MetaValue, MetadataRecord};
 use crate::model::{FileEntry, FileKind, NameParts};
 use crate::template::{self, Piece, Template, TimePolicy, TokenTrace};
@@ -197,6 +198,9 @@ fn yes() -> bool {
 impl Rule {
     pub fn new(id: u32, kind: RuleKind) -> Self {
         Rule { id, enabled: true, label: String::new(), condition: Condition::default(), kind }
+    }
+    pub fn title(&self) -> String {
+        if crate::lang::is_en() { self.title_en() } else { self.title_vi() }
     }
     pub fn title_vi(&self) -> String {
         if self.label.trim().is_empty() { self.kind.label_vi().to_string() } else { self.label.clone() }
@@ -526,7 +530,7 @@ impl Compiled {
             }
             let before = cur.join();
             if !self.applies(cr, ctx, &cur) {
-                steps.push(StepTrace { rule_index: ri, title_vi: r.title_vi(), title_en: r.title_en(), before: before.clone(), after: before, applied: false, note: Some("không áp dụng".into()), tokens: vec![] });
+                steps.push(StepTrace { rule_index: ri, title_vi: r.title_vi(), title_en: r.title_en(), before: before.clone(), after: before, applied: false, note: Some(tr("không áp dụng", "does not apply").into()), tokens: vec![] });
                 continue;
             }
             let mut tokens = Vec::new();
@@ -605,7 +609,7 @@ impl Compiled {
                     if *sanitize {
                         let cleaned = crate::names::sanitize(&s, replacement);
                         if cleaned != s {
-                            note = Some("đã thay ký tự không hợp lệ".into());
+                            note = Some(tr("đã thay ký tự không hợp lệ", "invalid characters replaced").into());
                         }
                         s = cleaned;
                     }
@@ -644,8 +648,8 @@ impl Compiled {
                     }
                     let counter = counters.peek(ri, &folder, *counter_start, *reset_per_folder);
                     let lk = |k: &str| lookup(ctx, k);
-                    let (res, tr) = t.render(&lk, counter, policy);
-                    tokens = tr;
+                    let (res, traces) = t.render(&lk, counter, policy);
+                    tokens = traces;
                     match res {
                         Ok(s) => {
                             cur.stem = s;
@@ -655,15 +659,15 @@ impl Compiled {
                         }
                         Err(e) => match missing {
                             MissingPolicy::Error => {
-                                steps.push(StepTrace { rule_index: ri, title_vi: r.title_vi(), title_en: r.title_en(), before: before.clone(), after: before, applied: false, note: Some(e.message_vi()), tokens });
+                                steps.push(StepTrace { rule_index: ri, title_vi: r.title_vi(), title_en: r.title_en(), before: before.clone(), after: before, applied: false, note: Some(trs(e.message_vi(), e.message_en())), tokens });
                                 return EvalResult { outcome: Outcome::Error { code: "META_MISSING", vi: e.message_vi(), en: e.message_en() }, dest: None, steps, warnings };
                             }
                             MissingPolicy::KeepName => {
                                 warnings.push((format!("Giữ tên: {}", e.message_vi()), format!("Name kept: {}", e.message_en())));
-                                note = Some("giữ nguyên vì thiếu dữ liệu".into());
+                                note = Some(tr("giữ nguyên vì thiếu dữ liệu", "kept, data is missing").into());
                             }
                             MissingPolicy::SkipFile => {
-                                steps.push(StepTrace { rule_index: ri, title_vi: r.title_vi(), title_en: r.title_en(), before: before.clone(), after: before, applied: false, note: Some("bỏ qua file".into()), tokens });
+                                steps.push(StepTrace { rule_index: ri, title_vi: r.title_vi(), title_en: r.title_en(), before: before.clone(), after: before, applied: false, note: Some(tr("bỏ qua file", "file skipped").into()), tokens });
                                 return EvalResult { outcome: Outcome::Skip { vi: format!("Bỏ qua: {}", e.message_vi()), en: format!("Skipped: {}", e.message_en()) }, dest: None, steps, warnings };
                             }
                         },
@@ -675,8 +679,8 @@ impl Compiled {
                     if needs_meta && ctx.meta.is_none() {
                         return EvalResult { outcome: Outcome::Pending, dest: None, steps, warnings };
                     }
-                    let (res, tr) = t.render_pieces(&|k: &str| lookup(ctx, k), 0, policy);
-                    tokens = tr;
+                    let (res, traces) = t.render_pieces(&|k: &str| lookup(ctx, k), 0, policy);
+                    tokens = traces;
                     let stop = |steps: &mut Vec<StepTrace>, tokens: Vec<TokenTrace>, note: String| {
                         steps.push(StepTrace { rule_index: ri, title_vi: r.title_vi(), title_en: r.title_en(), before: before.clone(), after: before.clone(), applied: false, note: Some(note), tokens });
                     };
@@ -701,10 +705,10 @@ impl Compiled {
                         }
                         (Err(e), MissingPolicy::KeepName) => {
                             warnings.push((format!("Giữ thư mục: {}", e.message_vi()), format!("Folder kept: {}", e.message_en())));
-                            note = Some("ở lại thư mục cũ vì thiếu dữ liệu".into());
+                            note = Some(tr("ở lại thư mục cũ vì thiếu dữ liệu", "stays in its folder, data is missing").into());
                         }
                         (Err(e), MissingPolicy::SkipFile) => {
-                            stop(&mut steps, tokens, "bỏ qua file".into());
+                            stop(&mut steps, tokens, tr("bỏ qua file", "file skipped").into());
                             return EvalResult { outcome: Outcome::Skip { vi: format!("Bỏ qua: {}", e.message_vi()), en: format!("Skipped: {}", e.message_en()) }, dest: None, steps, warnings };
                         }
                     }

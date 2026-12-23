@@ -10,6 +10,7 @@ mod office;
 mod pdf;
 mod video;
 
+use crate::lang::tr;
 use crate::model::{FileEntry, FileKind};
 use crate::template::trim_float;
 use chrono::{DateTime, Local, NaiveDateTime, Utc};
@@ -57,13 +58,13 @@ impl MetaValue {
 
     pub fn type_label(&self) -> &'static str {
         match self {
-            MetaValue::Text(_) => "văn bản",
-            MetaValue::Int(_) => "số nguyên",
-            MetaValue::Float(_) => "số thực",
-            MetaValue::Bool(_) => "đúng/sai",
-            MetaValue::DateTime { offset_min: None, .. } => "ngày giờ · không rõ múi giờ",
-            MetaValue::DateTime { .. } => "ngày giờ",
-            MetaValue::Duration(_) => "thời lượng",
+            MetaValue::Text(_) => tr("văn bản", "text"),
+            MetaValue::Int(_) => tr("số nguyên", "integer"),
+            MetaValue::Float(_) => tr("số thực", "number"),
+            MetaValue::Bool(_) => tr("đúng/sai", "yes/no"),
+            MetaValue::DateTime { offset_min: None, .. } => tr("ngày giờ · không rõ múi giờ", "date and time · unknown time zone"),
+            MetaValue::DateTime { .. } => tr("ngày giờ", "date and time"),
+            MetaValue::Duration(_) => tr("thời lượng", "duration"),
         }
     }
 }
@@ -134,7 +135,7 @@ impl Sink {
             return;
         }
         let note = match &value {
-            MetaValue::DateTime { offset_min: None, .. } => Some("không rõ múi giờ".to_string()),
+            MetaValue::DateTime { offset_min: None, .. } => Some(tr("không rõ múi giờ", "unknown time zone").to_string()),
             _ => None,
         };
         self.fields.push(MetaField { key: key.into(), raw_key: raw.into(), source: source.into(), value, note });
@@ -155,7 +156,7 @@ fn sys_to_utc(t: SystemTime) -> MetaValue {
 pub fn file_fields(e: &FileEntry) -> Vec<MetaField> {
     let mut s = Sink { fields: Vec::new() };
     let parts = e.parts();
-    let src = "Hệ thống file";
+    let src = tr("Hệ thống file", "File system");
     s.push("File.Name", "Name", src, MetaValue::Text(e.name()));
     s.push("File.BaseName", "BaseName", src, MetaValue::Text(parts.stem.clone()));
     if let Some(x) = &parts.ext {
@@ -196,7 +197,7 @@ pub fn read(e: &FileEntry, opts: MetaOptions) -> MetadataRecord {
             FileKind::Video => (video::read(&path, &mut sink), "srs-video (MP4/MOV/MKV/AVI)"),
             FileKind::Pdf => (pdf::read(&path, &mut sink), "lopdf"),
             FileKind::Office => (office::read(&path, &mut sink), "zip + quick-xml (OOXML)"),
-            FileKind::Folder | FileKind::Other => return (Err("__unsupported".into()), "hệ thống file"),
+            FileKind::Folder | FileKind::Other => return (Err("__unsupported".into()), tr("hệ thống file", "file system")),
         };
         (r.0.map(|_| sink.fields), r.1)
     }));
@@ -207,7 +208,7 @@ pub fn read(e: &FileEntry, opts: MetaOptions) -> MetadataRecord {
         }
         Ok((Err(msg), parser)) if msg == "__unsupported" => MetadataRecord { fields, status: ReadStatus::Unsupported, parser },
         Ok((Err(msg), parser)) => MetadataRecord { fields, status: ReadStatus::Failed(msg), parser },
-        Err(_) => MetadataRecord { fields, status: ReadStatus::Failed("Bộ đọc gặp lỗi nội bộ với file này".into()), parser: "?" },
+        Err(_) => MetadataRecord { fields, status: ReadStatus::Failed(tr("Bộ đọc gặp lỗi nội bộ với file này", "The reader failed on this file").into()), parser: "?" },
     }
 }
 

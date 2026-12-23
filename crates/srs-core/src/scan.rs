@@ -1,6 +1,7 @@
 //! Folder scanning. Never follows symbolic links or junctions (reparse points),
 //! so a rename can never reach files outside the folders the user picked.
 
+use crate::lang::tr;
 use crate::fsops;
 use crate::model::FileEntry;
 use std::path::{Path, PathBuf};
@@ -62,7 +63,7 @@ pub fn scan(inputs: &[PathBuf], opts: ScanOptions, next_id: &AtomicU64, cancel: 
             }
         };
         if md.file_type().is_symlink() || attrs(&md) & REPARSE != 0 {
-            res.skipped.push((input.clone(), "Liên kết tượng trưng/junction — không đi theo".into()));
+            res.skipped.push((input.clone(), tr("Liên kết tượng trưng/junction — không đi theo", "Symbolic link or junction — not followed").into()));
             continue;
         }
         if md.is_file() {
@@ -115,7 +116,7 @@ fn walk(dir: &Path, root: &Path, opts: ScanOptions, next_id: &AtomicU64, cancel:
             continue;
         }
         if md.file_type().is_symlink() || a & REPARSE != 0 {
-            res.skipped.push((path, "Liên kết tượng trưng/junction — không đi theo".into()));
+            res.skipped.push((path, tr("Liên kết tượng trưng/junction — không đi theo", "Symbolic link or junction — not followed").into()));
             continue;
         }
         if md.is_dir() {

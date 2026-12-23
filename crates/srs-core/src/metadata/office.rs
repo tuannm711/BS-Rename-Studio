@@ -1,5 +1,6 @@
 //! Office Open XML (docx/xlsx/pptx) core and app properties.
 
+use crate::lang::trs;
 use super::{MetaValue, Sink};
 use quick_xml::events::Event;
 use quick_xml::Reader;
@@ -49,8 +50,8 @@ fn leaves(xml: &str) -> Vec<(String, String)> {
 }
 
 pub(super) fn read(path: &Path, s: &mut Sink) -> Result<(), String> {
-    let f = std::fs::File::open(path).map_err(|e| format!("Không mở được file: {e}"))?;
-    let mut zip = zip::ZipArchive::new(f).map_err(|e| format!("Không phải gói Office hợp lệ: {e}"))?;
+    let f = std::fs::File::open(path).map_err(|e| trs(format!("Không mở được file: {e}"), format!("Cannot open the file: {e}")))?;
+    let mut zip = zip::ZipArchive::new(f).map_err(|e| trs(format!("Không phải gói Office hợp lệ: {e}"), format!("Not a valid Office file: {e}")))?;
     if let Some(core) = read_part(&mut zip, "docProps/core.xml") {
         let src = "docProps/core.xml";
         for (name, text) in leaves(&core) {

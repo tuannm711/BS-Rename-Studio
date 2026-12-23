@@ -1,6 +1,7 @@
 //! Durable run journal: one JSON object per line, flushed to disk (`FlushFileBuffers`)
 //! before every file-system step. A truncated last line (power loss) is tolerated.
 
+use crate::lang::{tr, trs};
 use crate::fsops::FileIdentity;
 use crate::plan::{Plan, Step, Unit};
 use serde::{Deserialize, Serialize};
@@ -128,7 +129,7 @@ fn check_version(first_line: &str) -> io::Result<()> {
     match v {
         Some(v) if v > SCHEMA_VERSION as u64 => Err(io::Error::new(
             io::ErrorKind::Unsupported,
-            format!("Nhật ký do phiên bản mới hơn ghi (định dạng {v}) — hãy cập nhật ứng dụng / Written by a newer version (format {v})"),
+            trs(format!("Nhật ký do phiên bản mới hơn ghi (định dạng {v}) — hãy cập nhật ứng dụng"), format!("Written by a newer version (format {v}) — update the app")),
         )),
         _ => Ok(()),
     }
@@ -153,13 +154,13 @@ pub fn read(path: &Path) -> io::Result<(RunHeader, Vec<Record>)> {
             Err(e) if i + 1 == n => {
                 let _ = e; // torn last line
             }
-            Err(e) => return Err(io::Error::new(io::ErrorKind::InvalidData, format!("dòng {} hỏng: {e}", i + 1))),
+            Err(e) => return Err(io::Error::new(io::ErrorKind::InvalidData, trs(format!("dòng {} hỏng: {e}", i + 1), format!("line {} is damaged: {e}", i + 1)))),
         }
     }
     let mut it = recs.into_iter();
     match it.next() {
         Some(Record::Run(h)) => Ok((*h, it.collect())),
-        _ => Err(io::Error::new(io::ErrorKind::InvalidData, "thiếu phần đầu nhật ký")),
+        _ => Err(io::Error::new(io::ErrorKind::InvalidData, tr("thiếu phần đầu nhật ký", "the journal header is missing"))),
     }
 }
 

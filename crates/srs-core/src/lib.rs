@@ -29,6 +29,7 @@ pub mod exec;
 pub mod fsops;
 pub mod history;
 pub mod journal;
+pub mod lang;
 pub mod lock;
 pub mod mapping;
 pub mod metadata;

@@ -514,7 +514,7 @@ impl App {
     pub fn rule_summary(&self) -> String {
         match self.ws.mode {
             Mode::Mapping => format!("Excel/CSV: {}", self.map.path.as_ref().map(|p| p.display().to_string()).unwrap_or_default()),
-            _ => self.active_rules().iter().filter(|r| r.enabled).map(|r| r.title_vi()).collect::<Vec<_>>().join(" → "),
+            _ => self.active_rules().iter().filter(|r| r.enabled).map(|r| r.title()).collect::<Vec<_>>().join(" → "),
         }
     }
 
@@ -1149,7 +1149,8 @@ impl App {
         }
         set_english(self.s.language == srs_core::settings::Language::En);
         if self.s != self.saved {
-            if self.s.allow_gps != self.saved.allow_gps {
+            // Field notes and read errors are texts too.
+            if self.s.allow_gps != self.saved.allow_gps || self.s.language != self.saved.language {
                 self.reread_metadata();
             }
             if self.s.language != self.saved.language && crate::explorer::state() == crate::explorer::State::On {

@@ -11,6 +11,7 @@ use srs_core::batch::{self, RunLabels, Snapshot};
 use srs_core::exec::{self, ExecReport, ExecRequest};
 use srs_core::history::{self, RunInfo};
 use srs_core::journal::RunKind;
+use srs_core::lang::tr;
 use srs_core::lock;
 use srs_core::mapping::{self, MappingOutput};
 use srs_core::metadata::{self, MetaOptions, MetadataRecord};
@@ -113,6 +114,7 @@ Exit codes: 0 done · 1 nothing changed because of an error · 2 done, but some 
 fn main() {
     let settings = Settings::load();
     let en = settings.language == Language::En;
+    srs_core::lang::set_english(en);
     let code = match args::parse(std::env::args_os().skip(1)) {
         Err(t) => {
             let ui = Ui { en, json: false };
@@ -202,7 +204,7 @@ fn load_mapping(m: &MappingSource) -> Result<mapping::Table, String> {
     }
     let sheet = match &m.sheet {
         Some(s) => s.clone(),
-        None => mapping::sheet_names(&m.path)?.into_iter().next().ok_or("Bảng tính không có sheet nào")?,
+        None => mapping::sheet_names(&m.path)?.into_iter().next().ok_or_else(|| tr("Bảng tính không có sheet nào", "The spreadsheet has no sheets"))?,
     };
     mapping::read_sheet(&m.path, &sheet, m.header_row)
 }
@@ -363,7 +365,7 @@ fn rename(ui: &Ui, s: &Settings, cmd: &str, source: Source, yes: bool, skip_erro
         workspace: job.workspace.clone(),
         rule_summary: match &job.mapping {
             Some(m) => format!("Excel/CSV: {}", m.path.display()),
-            None => job.rules.iter().filter(|r| r.enabled).map(|r| r.title_vi()).collect::<Vec<_>>().join(" → "),
+            None => job.rules.iter().filter(|r| r.enabled).map(|r| r.title()).collect::<Vec<_>>().join(" → "),
         },
     };
     let prepared = batch::prepare(seen.preview.proposals.clone(), &snapshot, labels, &|| Box::new(RealDisk::new()));

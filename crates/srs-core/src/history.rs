@@ -9,6 +9,7 @@
 //! A run that is still executing also has no end record. It is told apart by the
 //! run lock ([`crate::lock`]) and shown as *in progress*.
 
+use crate::lang::{tr, trs};
 use crate::exec::{mtime_ns, ExecItem, ExecRequest};
 use crate::fsops::{self, FileIdentity};
 use crate::lock;
@@ -387,7 +388,7 @@ pub fn inspect(run: &RunInfo) -> Vec<DiskFinding> {
         if s.kind.is_folder() {
             let there = plan::real_level(&s.to) == plan::Level::Folder;
             let done = there == (s.kind == StepKind::MakeDir);
-            let vi = if there { format!("Thư mục đang có trên ổ đĩa: {}", s.to.display()) } else { format!("Không có thư mục: {}", s.to.display()) };
+            let vi = if there { trs(format!("Thư mục đang có trên ổ đĩa: {}", s.to.display()), format!("The folder is on the disk: {}", s.to.display())) } else { trs(format!("Không có thư mục: {}", s.to.display()), format!("No such folder: {}", s.to.display())) };
             out.push(DiskFinding { step: i, state: if done { Reconciled::Done } else { Reconciled::NotDone }, vi });
             continue;
         }
@@ -400,11 +401,11 @@ pub fn inspect(run: &RunInfo) -> Vec<DiskFinding> {
             }
         };
         let (state, vi) = if at(&s.to) && !at(&s.from) {
-            (Reconciled::Done, format!("Đã ở tên mới: {}", s.to.display()))
+            (Reconciled::Done, trs(format!("Đã ở tên mới: {}", s.to.display()), format!("At the new name: {}", s.to.display())))
         } else if at(&s.from) && !at(&s.to) {
-            (Reconciled::NotDone, format!("Vẫn ở tên cũ: {}", s.from.display()))
+            (Reconciled::NotDone, trs(format!("Vẫn ở tên cũ: {}", s.from.display()), format!("Still at the old name: {}", s.from.display())))
         } else {
-            (Reconciled::Unknown, "Không tìm thấy file ở cả tên cũ và tên mới".to_string())
+            (Reconciled::Unknown, tr("Không tìm thấy file ở cả tên cũ và tên mới", "Found at neither the old nor the new name").to_string())
         };
         out.push(DiskFinding { step: i, state, vi });
     }
@@ -600,7 +601,7 @@ pub fn prepare_undo(run: &RunInfo, chain: &[RunInfo]) -> Result<Prepared, (Strin
         }
     }
     remove.sort_by_key(|d| std::cmp::Reverse(d.components().count()));
-    let label = format!("Hoàn tác {}", run.header.run_id);
+    let label = trs(format!("Hoàn tác {}", run.header.run_id), format!("Undo {}", run.header.run_id));
     Ok(build(RunKind::Undo, run, cands, &remove, blocked, label))
 }
 
@@ -656,7 +657,7 @@ pub fn prepare_resume(run: &RunInfo) -> Result<Prepared, (String, String)> {
         }
     }
     let _ = failed_items;
-    let label = format!("Tiếp tục {}", run.header.run_id);
+    let label = trs(format!("Tiếp tục {}", run.header.run_id), format!("Resume {}", run.header.run_id));
     Ok(build(RunKind::Resume, run, cands, &[], blocked, label))
 }
 
