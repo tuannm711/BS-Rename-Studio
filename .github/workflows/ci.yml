@@ -52,8 +52,46 @@ jobs:
             target
           key: package-${{ runner.os }}-${{ hashFiles('Cargo.lock', '.cargo/config.toml') }}
       - run: cargo build --release -p srs-app --locked
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --version 6.4.3 -y --no-progress }
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          & $iscc /Qp "/DAppVersion=$version" installer\SmartRenameStudio.iss
+          if ($LASTEXITCODE -ne 0) { throw 'ISCC failed' }
+      - name: Collect the release files
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item target\release\SmartRenameStudio.exe "dist\SmartRenameStudio-$version-portable.exe"
+          Copy-Item target\installer\SmartRenameStudio-$version-setup.exe dist
+          Get-ChildItem dist | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Tee-Object -Variable sums
+          $sums | Set-Content dist\SHA256SUMS.txt
+      # Runners have no GPU: Mesa's software renderer stands in for the graphics
+      # driver. It is used for this test only and is not part of the release.
+      - name: Software OpenGL for the test
+        shell: pwsh
+        run: |
+          $v = '24.2.7'
+          curl.exe -fsSL --retry 3 -o mesa.7z "https://github.com/pal1000/mesa-dist-win/releases/download/$v/mesa3d-$v-release-msvc.7z"
+          (Get-FileHash mesa.7z -Algorithm SHA256).Hash
+          7z e mesa.7z -omesa x64/opengl32.dll x64/libgallium_wgl.dll -y | Out-Null
+          Get-ChildItem mesa
+      - name: Run the app and the installer
+        shell: pwsh
+        timeout-minutes: 10
+        env:
+          GALLIUM_DRIVER: llvmpipe
+        run: ./scripts/smoke.ps1 -Setup (Resolve-Path dist\*-setup.exe) -OpenGL (Resolve-Path mesa) -Shots "$PWD\shots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots
       - uses: actions/upload-artifact@v4
         with:
-          name: SmartRenameStudio-windows-x64
-          path: target/release/SmartRenameStudio.exe
+          name: release-files
+          path: dist
           if-no-files-found: error

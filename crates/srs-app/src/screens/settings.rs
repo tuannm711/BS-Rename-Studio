@@ -8,21 +8,51 @@ use srs_core::rules::UnicodeForm;
 use srs_core::settings::{Language, Theme};
 use srs_core::template::TimePolicy;
 
-fn row(ui: &mut egui::Ui, title: &str, sub: &str, add: impl FnOnce(&mut egui::Ui)) {
+/// Below this width the description is unreadable next to the control, so the
+/// control moves to its own line.
+const MIN_TEXT_WIDTH: f32 = 160.0;
+
+/// One setting: text on the left, control on the right. The text gets whatever
+/// the control really leaves free (its width is measured, then remembered for
+/// the next pass), so a wide control never covers it.
+/// Returns the rectangles of the text and of the control.
+fn row(ui: &mut egui::Ui, title: &str, sub: &str, add: impl FnOnce(&mut egui::Ui)) -> (egui::Rect, egui::Rect) {
     let p = pal();
-    ui.horizontal(|ui| {
+    let text = |ui: &mut egui::Ui, width: f32| {
         ui.vertical(|ui| {
-            ui.set_width((ui.available_width() - 200.0).max(160.0));
-            ui.label(theme::semi(title).size(13.5).color(p.text));
+            ui.set_width(width);
+            ui.add(egui::Label::new(theme::semi(title).size(13.5).color(p.text)).wrap());
             if !sub.is_empty() {
                 ui.add(egui::Label::new(RichText::new(sub).size(12.0).color(p.text3)).wrap());
             }
-        });
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), add);
-    });
+        })
+        .response
+        .rect
+    };
+    let id = ui.id().with(("setting-control-width", title));
+    let known: Option<f32> = ui.data(|d| d.get_temp(id));
+    let full = ui.available_width();
+    let beside = full - known.unwrap_or(200.0) - 16.0;
+    let controls = egui::Layout::right_to_left(egui::Align::Center);
+    let rects = if beside >= MIN_TEXT_WIDTH {
+        ui.horizontal(|ui| {
+            let t = text(ui, beside);
+            (t, ui.with_layout(controls, add).response.rect)
+        })
+        .inner
+    } else {
+        let t = text(ui, full);
+        (t, ui.allocate_ui_with_layout(vec2(full, 28.0), controls, add).response.rect)
+    };
+    let width = rects.1.width();
+    if beside >= MIN_TEXT_WIDTH && known.is_none_or(|k| (k - width).abs() > 0.5) {
+        ui.data_mut(|d| d.insert_temp(id, width));
+        ui.ctx().request_discard("setting control width changed");
+    }
     ui.add_space(4.0);
     ui.separator();
     ui.add_space(2.0);
+    rects
 }
 
 fn section(ui: &mut egui::Ui, tile: usize, glyph: char, title: &str, body: impl FnOnce(&mut egui::Ui)) {
@@ -151,5 +181,36 @@ impl App {
                 });
             });
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_wide_control_never_covers_the_description() {
+        // 300 px is narrower than a column in the smallest window (1100×680).
+        for width in [300.0, 354.0, 420.0, 560.0] {
+            for control in [40.0, 180.0, 260.0] {
+                let ctx = egui::Context::default();
+                theme::install_fonts(&ctx);
+                let mut rects = None;
+                for _ in 0..3 {
+                    let _ = ctx.run(Default::default(), |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            ui.set_width(width);
+                            rects = Some(row(ui, "Ngày giờ có múi giờ", "Ngày không có múi giờ luôn giữ nguyên như đã ghi và được đánh dấu “không rõ múi giờ”.", |ui| {
+                                ui.allocate_exact_size(vec2(control, 28.0), Sense::click());
+                            }));
+                        });
+                    });
+                }
+                let (text, ctl) = rects.unwrap();
+                assert!(!text.shrink(0.5).intersects(ctl.shrink(0.5)), "width {width}, control {control}: {text:?} vs {ctl:?}");
+                assert!(text.width() >= MIN_TEXT_WIDTH - 0.5, "width {width}, control {control}: text only {}", text.width());
+                assert!(ctl.width() >= control - 0.5, "control squeezed: {ctl:?}");
+            }
+        }
     }
 }

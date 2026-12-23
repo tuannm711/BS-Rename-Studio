@@ -106,6 +106,13 @@ Mục tiêu: chạy những phần mà kịch bản tự động không chạm t
   - Số file của workspace gần đây luôn ghi 0 khi mở lại. Giờ cập nhật sau khi quét xong.
 - Kết quả: 75 test xanh (71 lõi + 4 app), clippy `-D warnings` sạch, bản release 11,8 MB.
 
+## Phase 8: First public release, v0.1.0
+
+- Checked the state of the project and wrote the overall specification, [10-spec.md](10-spec.md). The public version numbering starts at 0.1.0; "4.0" was the working name.
+- Set the project rules in [CLAUDE.md](../CLAUDE.md): work on `develop`, release from `main`, documentation in English, every problem recorded in document 07.
+- Release work: Windows CI, static C runtime, icon and version information in the exe, per-user installer with `.srsw` association, opening paths from the command line, release workflow.
+- Fixed: text covered by the buttons on the Settings screen (L-30); `build.ps1` failing with a MinGW gcc on PATH (L-02).
+
 ## Việc có thể làm tiếp
 
 Kế hoạch chi tiết nằm ở [09-huong-tiep-theo.md](09-huong-tiep-theo.md). Tóm tắt:

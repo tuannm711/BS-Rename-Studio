@@ -1,8 +1,10 @@
-# Smart Rename Studio 4.0 (Rust)
+# Smart Rename Studio
+
+[![CI](https://github.com/tuannm711/SmartRenameStudio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tuannm711/SmartRenameStudio/actions/workflows/ci.yml)
 
 Phần mềm đổi tên file hàng loạt cho Windows, an toàn trước hết: **không bao giờ ghi đè**, mọi lần chạy đều được **ghi nhật ký** và **hoàn tác được**.
 
-Phiên bản 4.0 là bản viết lại hoàn toàn bằng **Rust** của Smart Rename Studio v3.19 (C#/WPF). Giao diện được thiết kế trên **Figma** trước, rồi dựng bằng **egui**.
+Đây là bản viết lại hoàn toàn bằng **Rust** của Smart Rename Studio v3.19 (C#/WPF). Bản phát hành công khai đầu tiên là **v0.1.0**; trong tài liệu 01–09, bản này mang tên làm việc “4.0”. Giao diện được thiết kế trên **Figma** trước, rồi dựng bằng **egui**.
 
 ![Đổi tên nhanh](docs/images/01-doi-ten-nhanh.png)
 
@@ -19,7 +21,11 @@ Phiên bản 4.0 là bản viết lại hoàn toàn bằng **Rust** của Smart 
 | Bộ mẫu | 14 mẫu có sẵn, lưu/nhập/xuất mẫu của bạn (JSON) |
 | Cài đặt | Tiếng Việt/English, Sáng/Tối/Theo Windows, 5 màu nhấn, múi giờ, Unicode… |
 
-## Chạy nhanh
+## Tải về
+
+Lấy ở trang [Releases](https://github.com/tuannm711/SmartRenameStudio/releases): bộ cài `…-setup.exe` (không cần quyền admin) hoặc `…-portable.exe` (chạy ngay, không cần cài). File chưa có chữ ký số nên Windows SmartScreen có thể cảnh báo ở lần chạy đầu; hãy đối chiếu mã trong `SHA256SUMS.txt`.
+
+## Build từ mã nguồn
 
 ```powershell
 # Build bản phát hành (cần Rust — xem docs/05-xay-dung-va-kiem-thu.md)
@@ -33,13 +39,15 @@ File chạy là **một file exe duy nhất** (~12 MB), chỉ dùng DLL có sẵ
 ## Cấu trúc thư mục
 
 ```
-Cargo.toml                 workspace (phiên bản 4.0.0)
+Cargo.toml                 workspace (phiên bản của ứng dụng)
 build.ps1                  build + test + clippy một lệnh
 crates/
   srs-core/                lõi: quy tắc, mẫu tên, metadata, kế hoạch đổi tên, nhật ký, hoàn tác (không phụ thuộc UI)
     examples/make_demo.rs  tạo thư mục dữ liệu mẫu để thử
   srs-app/                 ứng dụng Windows (eframe/egui): theme, màn hình, luồng nền
 docs/                      tài liệu dự án (đọc theo thứ tự số)
+installer/                 bộ cài (Inno Setup)
+scripts/smoke.ps1          chạy thật exe và bộ cài trên CI
 src_v3.19/                 mã nguồn C# v3.19 (tham khảo)
 ```
 
@@ -56,6 +64,9 @@ src_v3.19/                 mã nguồn C# v3.19 (tham khảo)
 | [docs/07-lesson-learned.md](docs/07-lesson-learned.md) | Vấn đề phát sinh, nguyên nhân, cách khắc phục |
 | [docs/08-tham-chieu.md](docs/08-tham-chieu.md) | Cú pháp mẫu tên, trường metadata, mã lỗi, bộ mẫu |
 | [docs/09-huong-tiep-theo.md](docs/09-huong-tiep-theo.md) | Kế hoạch sau bản 4.0, lưu ý khi làm trên cloud, tiêu chí hoàn thành |
+| [docs/10-spec.md](docs/10-spec.md) | Overall specification: progress, release plan v0.1 → v1.0, requirements (English) |
+| [CHANGELOG.md](CHANGELOG.md) | Release notes (English) |
+| [CLAUDE.md](CLAUDE.md) | Project rules: branches, language, lessons learned, releasing (English) |
 
 ## Giấy phép
 
