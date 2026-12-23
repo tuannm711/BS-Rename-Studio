@@ -31,7 +31,7 @@ from there. "4.0" in documents 01–09 means the code that became v0.1.0.
 | Installer in Vietnamese (`INS-1`), documented formats (`FMT-1`) | Done | `installer/`, [11-file-formats.md](11-file-formats.md) |
 | One-click update (`UPD`) | Done; the installed copy is tested by CI only | `update.rs`, `smoke.ps1` |
 | Code signing (`SIG`) | Ready, switched off | CI signs with a throwaway certificate; a real one is **needed from the owner** (§9) |
-| `LICENSE` file | **Blocked**: needs the copyright holder's name | §9 |
+| `LICENSE` file | Done, after v0.1.0: MIT, copyright holder tuannm711 | [LICENSE](../LICENSE) |
 
 ### 1.3. Known limits of v0.1
 
@@ -244,7 +244,6 @@ instead of a file; then only the `signtool` call in `scripts/sign.ps1` changes.
 
 | Decision | Blocks |
 |---|---|
-| Name of the copyright holder for `LICENSE` (README and `Cargo.toml` already say MIT) | Clear terms for anyone using the code; best before the release |
 | Buy a certificate or a signing service | Signed programs; the release works without |
 | Keep `src_v3.19/` in the public repository | Nothing; it can be moved to a branch at any time |
 

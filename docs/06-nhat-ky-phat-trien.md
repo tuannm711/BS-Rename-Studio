@@ -126,5 +126,5 @@ Mục tiêu: chạy những phần mà kịch bản tự động không chạm t
 
 ## What could come next
 
-Nothing is planned. Open points are in [10-spec.md](10-spec.md): the `LICENSE` holder, a signing
+Nothing is planned. Open points are in [10-spec.md](10-spec.md): a signing
 certificate, and the Figma file, which does not show the new screens yet.
