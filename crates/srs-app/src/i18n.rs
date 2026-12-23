@@ -1,35 +1,6 @@
-//! Tiny bilingual helper. The language is global UI state, so a relaxed atomic
-//! is enough; every label is written next to its translation at the call site.
+//! Bilingual text (see `srs_core::lang`) and number formats.
 
-use std::sync::atomic::{AtomicBool, Ordering};
-
-static EN: AtomicBool = AtomicBool::new(false);
-
-pub fn set_english(en: bool) {
-    EN.store(en, Ordering::Relaxed);
-}
-
-pub fn is_en() -> bool {
-    EN.load(Ordering::Relaxed)
-}
-
-/// Pick the Vietnamese or English text.
-pub fn tr<'a>(vi: &'a str, en: &'a str) -> &'a str {
-    if is_en() {
-        en
-    } else {
-        vi
-    }
-}
-
-/// Same as [`tr`] for owned strings.
-pub fn trs(vi: String, en: String) -> String {
-    if is_en() {
-        en
-    } else {
-        vi
-    }
-}
+pub use srs_core::lang::{is_en, set_english, tr, trs};
 
 /// Format a count with thousands separators (Vietnamese uses '.').
 /// Compact count for small badges: 999, 1,2k, 20k, 1,5M.

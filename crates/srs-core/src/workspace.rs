@@ -1,6 +1,7 @@
 //! Workspace files (`*.srsw`, JSON). A workspace stores the folders/files the
 //! user added and the rules — never file contents. Opening a workspace rescans.
 
+use crate::lang::{tr, trs};
 use crate::mapping::{CsvOptions, MappingConfig};
 use crate::rules::Rule;
 use serde::{Deserialize, Serialize};
@@ -40,18 +41,33 @@ pub struct WorkspaceFile {
 
 impl Default for WorkspaceFile {
     fn default() -> Self {
-        WorkspaceFile { schema_version: SCHEMA_VERSION, name: "Workspace mới".into(), inputs: vec![], mode: Mode::Quick, quick_rule: None, quick_numbering: None, advanced_rules: vec![], mapping: None }
+        WorkspaceFile { schema_version: SCHEMA_VERSION, name: tr("Workspace mới", "New workspace").into(), inputs: vec![], mode: Mode::Quick, quick_rule: None, quick_numbering: None, advanced_rules: vec![], mapping: None }
     }
 }
 
 impl WorkspaceFile {
     pub fn load(p: &Path) -> Result<WorkspaceFile, String> {
-        let text = std::fs::read_to_string(p).map_err(|e| format!("Không đọc được workspace: {e}"))?;
-        let w: WorkspaceFile = serde_json::from_str(&text).map_err(|e| format!("Workspace hỏng: {e}"))?;
-        if w.schema_version != SCHEMA_VERSION {
-            return Err(format!("Phiên bản workspace {} không được hỗ trợ", w.schema_version));
+        let text = std::fs::read_to_string(p).map_err(|e| trs(format!("Không đọc được workspace: {e}"), format!("Cannot read the workspace: {e}")))?;
+        // The version comes first: a newer file can hold rules this version cannot parse.
+        let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| trs(format!("Workspace hỏng: {e}"), format!("Damaged workspace: {e}")))?;
+        match v.get("schema_version").and_then(|n| n.as_u64()) {
+            Some(n) if n != SCHEMA_VERSION as u64 => return Err(trs(format!("Phiên bản workspace {n} không được hỗ trợ"), format!("Workspace format {n} is not supported; it was made by a newer version"))),
+            _ => {}
         }
-        Ok(w)
+        serde_json::from_value(v).map_err(|e| trs(format!("Workspace hỏng: {e}"), format!("Damaged workspace: {e}")))
+    }
+
+    /// The rules a run of this workspace uses (none for a spreadsheet mapping).
+    pub fn active_rules(&self) -> Vec<Rule> {
+        match self.mode {
+            Mode::Quick => {
+                // Numbering on its own is not followed by a second number.
+                let number = self.quick_numbering.iter().filter(|_| !matches!(self.quick_rule, Some(Rule { kind: crate::rules::RuleKind::Numbering { .. }, .. })));
+                self.quick_rule.iter().chain(number).cloned().collect()
+            }
+            Mode::Advanced => self.advanced_rules.clone(),
+            Mode::Mapping => Vec::new(),
+        }
     }
 
     pub fn save(&self, p: &Path) -> Result<(), String> {

@@ -8,6 +8,7 @@
 //! - Matching is exact only (relative path, file name or base name); fuzzy
 //!   suggestions are never applied.
 
+use crate::lang::{tr, trs};
 use crate::metadata::MetadataRecord;
 use crate::model::FileEntry;
 use crate::names;
@@ -84,13 +85,13 @@ fn decode(bytes: &[u8], enc: CsvEncoding) -> (String, &'static str) {
         CsvEncoding::Utf8 => (String::from_utf8_lossy(bytes).into_owned(), "UTF-8"),
         _ => match std::str::from_utf8(bytes) {
             Ok(s) => (s.to_string(), "UTF-8"),
-            Err(_) => (encoding_rs::WINDOWS_1258.decode(bytes).0.into_owned(), "Windows-1258 (tự nhận)"),
+            Err(_) => (encoding_rs::WINDOWS_1258.decode(bytes).0.into_owned(), tr("Windows-1258 (tự nhận)", "Windows-1258 (detected)")),
         },
     }
 }
 
 pub fn read_csv(path: &Path, opts: CsvOptions) -> Result<Table, String> {
-    let bytes = std::fs::read(path).map_err(|e| format!("Không đọc được file: {e}"))?;
+    let bytes = std::fs::read(path).map_err(|e| trs(format!("Không đọc được file: {e}"), format!("Cannot read the file: {e}")))?;
     let (text, enc) = decode(&bytes, opts.encoding);
     let delim = opts.delimiter.unwrap_or_else(|| {
         let first = text.lines().next().unwrap_or("");
@@ -100,7 +101,7 @@ pub fn read_csv(path: &Path, opts: CsvOptions) -> Result<Table, String> {
     let mut rdr = csv::ReaderBuilder::new().delimiter(delim).has_headers(false).flexible(true).from_reader(text.as_bytes());
     let mut rows = Vec::new();
     for (i, rec) in rdr.records().enumerate() {
-        let rec = rec.map_err(|e| format!("Dòng {} lỗi CSV: {e}", i + 1))?;
+        let rec = rec.map_err(|e| trs(format!("Dòng {} lỗi CSV: {e}", i + 1), format!("CSV error in row {}: {e}", i + 1)))?;
         let cells: Vec<String> = rec.iter().map(|s| s.to_string()).collect();
         let formulas = cells.iter().map(|c| c.starts_with('=')).collect();
         rows.push(TableRow { number: i + 1, cells, formulas });
@@ -115,7 +116,7 @@ pub fn read_csv(path: &Path, opts: CsvOptions) -> Result<Table, String> {
 }
 
 pub fn sheet_names(path: &Path) -> Result<Vec<String>, String> {
-    let wb = open_workbook_auto(path).map_err(|e| format!("Không mở được bảng tính: {e}"))?;
+    let wb = open_workbook_auto(path).map_err(|e| trs(format!("Không mở được bảng tính: {e}"), format!("Cannot open the spreadsheet: {e}")))?;
     Ok(wb.sheet_names().to_vec())
 }
 
@@ -143,8 +144,8 @@ fn cell_text(d: &Data) -> String {
 
 /// Read one sheet. `header_row` is 1-based within the used range.
 pub fn read_sheet(path: &Path, sheet: &str, header_row: usize) -> Result<Table, String> {
-    let mut wb = open_workbook_auto(path).map_err(|e| format!("Không mở được bảng tính: {e}"))?;
-    let range = wb.worksheet_range(sheet).map_err(|e| format!("Không đọc được sheet “{sheet}”: {e}"))?;
+    let mut wb = open_workbook_auto(path).map_err(|e| trs(format!("Không mở được bảng tính: {e}"), format!("Cannot open the spreadsheet: {e}")))?;
+    let range = wb.worksheet_range(sheet).map_err(|e| trs(format!("Không đọc được sheet “{sheet}”: {e}"), format!("Cannot read the sheet “{sheet}”: {e}")))?;
     let formulas = wb.worksheet_formula(sheet).ok();
     let (start_row, start_col) = range.start().unwrap_or((0, 0));
     let mut rows = Vec::new();

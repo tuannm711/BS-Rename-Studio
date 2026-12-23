@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/srs-core", "crates/srs-app"]
+members = ["crates/srs-core", "crates/srs-app", "crates/srs-cli"]
 
 [workspace.package]
 version = "0.1.0"

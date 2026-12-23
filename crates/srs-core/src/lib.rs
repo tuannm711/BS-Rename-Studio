@@ -14,6 +14,8 @@
 //! - [`plan`]       batch validation and the safe execution plan (chains, cycles, temp names)
 //! - [`fsops`]      Windows file identity and no-overwrite rename primitive
 //! - [`journal`]    durable JSONL journal (fsync per step)
+//! - [`batch`]      last checks between a preview and its execution
+//! - [`lock`]       one executing run at a time, across processes
 //! - [`exec`]       executor with per-unit rollback
 //! - [`history`]    run listing, disk reconciliation, conditional undo and resume
 //! - [`mapping`]    Excel/CSV import, exact matching and report export
@@ -22,10 +24,13 @@
 //! - [`workspace`]  workspace files
 //! - [`scan`]       folder scanning
 
+pub mod batch;
 pub mod exec;
 pub mod fsops;
 pub mod history;
 pub mod journal;
+pub mod lang;
+pub mod lock;
 pub mod mapping;
 pub mod metadata;
 pub mod model;
@@ -37,6 +42,7 @@ pub mod rules;
 pub mod scan;
 pub mod settings;
 pub mod template;
+pub mod thumb;
 pub mod workspace;
 
 /// Application data folder (`%APPDATA%\SmartRename`), created on demand.

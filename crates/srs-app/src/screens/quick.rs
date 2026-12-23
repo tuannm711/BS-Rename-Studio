@@ -22,6 +22,7 @@ impl App {
                         (QuickTab::Case, tr("Hoa / thường", "Case")),
                         (QuickTab::Clean, tr("Làm sạch", "Clean up")),
                         (QuickTab::Ext, tr("Đuôi file", "Extension")),
+                        (QuickTab::Move, tr("Vào thư mục", "Into folders")),
                     ] {
                         if theme::chip(ui, l, self.quick.tab == t).clicked() {
                             self.quick.tab = t;

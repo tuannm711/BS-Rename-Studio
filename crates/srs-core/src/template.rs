@@ -18,6 +18,7 @@
 //! The template is parsed into an AST once and evaluated per file; there is no
 //! string substitution and nothing is ever executed.
 
+use crate::lang::tr;
 use crate::metadata::MetaValue;
 use chrono::{DateTime, Datelike, FixedOffset, Local, NaiveDateTime, TimeZone, Timelike, Utc};
 use serde::{Deserialize, Serialize};
@@ -323,6 +324,13 @@ impl EvalError {
     }
 }
 
+/// One piece of a rendered template: literal text or a value.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Piece {
+    pub literal: bool,
+    pub text: String,
+}
+
 impl Template {
     pub fn keys(&self) -> Vec<String> {
         let mut v = Vec::new();
@@ -346,12 +354,19 @@ impl Template {
 
     /// Evaluate. `counter` is the deterministic counter value for this file.
     pub fn render(&self, lookup: &dyn Lookup, counter: i64, policy: TimePolicy) -> (Result<String, EvalError>, Vec<TokenTrace>) {
-        let mut out = String::new();
+        let (r, t) = self.render_pieces(lookup, counter, policy);
+        (r.map(|p| p.into_iter().map(|p| p.text).collect()), t)
+    }
+
+    /// Like [`Template::render`], but keeps literal text and values apart, so a
+    /// folder template can tell its own separators from characters in the data.
+    pub fn render_pieces(&self, lookup: &dyn Lookup, counter: i64, policy: TimePolicy) -> (Result<Vec<Piece>, EvalError>, Vec<TokenTrace>) {
+        let mut out = Vec::new();
         let mut traces = Vec::new();
         let mut missing = Vec::new();
         for p in &self.parts {
             match p {
-                Part::Lit(s) => out.push_str(s),
+                Part::Lit(s) => out.push(Piece { literal: true, text: s.clone() }),
                 Part::Tok(t) => {
                     let primary_format = match t.alts.first() {
                         Some(Alt::Key { format, .. }) => format.clone(),
@@ -375,14 +390,14 @@ impl Template {
                                     match format_value(&v, fmt.as_deref(), policy) {
                                         Some(s) => {
                                             let note = match &v {
-                                                MetaValue::DateTime { offset_min: None, .. } => Some("không rõ múi giờ".to_string()),
+                                                MetaValue::DateTime { offset_min: None, .. } => Some(tr("không rõ múi giờ", "unknown time zone").to_string()),
                                                 _ => None,
                                             };
                                             produced = Some((s, key.clone(), note));
                                             break;
                                         }
                                         None => {
-                                            traces.push(TokenTrace { token: t.text.clone(), value: None, used: Some(key.clone()), note: Some("định dạng sai".into()) });
+                                            traces.push(TokenTrace { token: t.text.clone(), value: None, used: Some(key.clone()), note: Some(tr("định dạng sai", "wrong format").into()) });
                                             return (Err(EvalError::Format { key: key.clone(), format: fmt.unwrap_or_default() }), traces);
                                         }
                                     }
@@ -392,7 +407,7 @@ impl Template {
                     }
                     match produced {
                         Some((s, used, note)) => {
-                            out.push_str(&s);
+                            out.push(Piece { literal: false, text: s.clone() });
                             traces.push(TokenTrace { token: t.text.clone(), value: Some(s), used: Some(used), note });
                         }
                         None => {
@@ -401,7 +416,7 @@ impl Template {
                                 _ => t.text.clone(),
                             };
                             missing.push(first);
-                            traces.push(TokenTrace { token: t.text.clone(), value: None, used: None, note: Some("không có dữ liệu".into()) });
+                            traces.push(TokenTrace { token: t.text.clone(), value: None, used: None, note: Some(tr("không có dữ liệu", "no data").into()) });
                         }
                     }
                 }

@@ -1,6 +1,7 @@
 //! Images: EXIF via kamadak-exif (JPEG, TIFF, HEIF, PNG, WebP and TIFF-based RAW),
 //! pixel size via imagesize.
 
+use crate::lang::trs;
 use super::{MetaOptions, MetaValue, Sink};
 use exif::{In, Tag, Value};
 use std::path::Path;
@@ -61,14 +62,14 @@ pub(super) fn read(path: &Path, s: &mut Sink, opts: MetaOptions) -> Result<(), S
         s.push("Image.Width", "PixelWidth", "imagesize", MetaValue::Int(sz.width as i64));
         s.push("Image.Height", "PixelHeight", "imagesize", MetaValue::Int(sz.height as i64));
     }
-    let file = std::fs::File::open(path).map_err(|e| format!("Không mở được file: {e}"))?;
+    let file = std::fs::File::open(path).map_err(|e| trs(format!("Không mở được file: {e}"), format!("Cannot open the file: {e}")))?;
     let mut br = std::io::BufReader::new(file);
     let exif = match exif::Reader::new().read_from_container(&mut br) {
         Ok(e) => e,
         Err(exif::Error::NotFound(_)) => return Ok(()), // no EXIF block is normal (PNG, screenshots…)
         Err(e) => {
             if s.fields.is_empty() {
-                return Err(format!("EXIF hỏng hoặc không đọc được: {e}"));
+                return Err(trs(format!("EXIF hỏng hoặc không đọc được: {e}"), format!("Damaged or unreadable EXIF: {e}")));
             }
             return Ok(());
         }

@@ -24,6 +24,10 @@ jobs:
   build:
     needs: check
     uses: ./.github/workflows/ci.yml
+    # With both secrets set, every program of the release is signed, or the release fails.
+    secrets:
+      SIGN_PFX_BASE64: ${{ secrets.SIGN_PFX_BASE64 }}
+      SIGN_PFX_PASSWORD: ${{ secrets.SIGN_PFX_PASSWORD }}
 
   publish:
     name: Publish

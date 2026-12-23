@@ -1,5 +1,6 @@
 //! PDF document information dictionary via lopdf.
 
+use crate::lang::{tr, trs};
 use super::{MetaValue, Sink};
 use lopdf::{Document, Object};
 use std::path::Path;
@@ -17,9 +18,9 @@ fn decode(bytes: &[u8]) -> String {
 }
 
 pub(super) fn read(path: &Path, s: &mut Sink) -> Result<(), String> {
-    let doc = Document::load(path).map_err(|e| format!("Không đọc được PDF: {e}"))?;
+    let doc = Document::load(path).map_err(|e| trs(format!("Không đọc được PDF: {e}"), format!("Cannot read the PDF: {e}")))?;
     if doc.is_encrypted() {
-        return Err("PDF được mã hoá — không đọc được thông tin tài liệu".into());
+        return Err(tr("PDF được mã hoá — không đọc được thông tin tài liệu", "Encrypted PDF — the document information cannot be read").into());
     }
     let src = "PDF Info";
     let pages = doc.get_pages().len();
