@@ -1,6 +1,6 @@
 # 11 · File formats
 
-The files that Smart Rename Studio writes, for people who script it or read its journals. All are
+The files that BS Rename Studio writes, for people who script it or read its journals. All are
 UTF-8 JSON. Paths are Windows paths; times are RFC 3339 with an offset unless noted.
 
 ## 1. Promises

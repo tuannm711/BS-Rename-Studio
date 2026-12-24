@@ -1,5 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-//! Smart Rename Studio — Windows desktop app (egui).
+//! BS Rename Studio — Windows desktop app (egui).
 
 mod app;
 mod explorer;
@@ -49,6 +49,7 @@ fn main() -> eframe::Result<()> {
     // Used by the installer; no window.
     let menu = match first.as_str() {
         "--register-menu" => Some(explorer::register(args.get(1).is_some_and(|l| l == "en"))),
+        "--refresh-menu" => Some(explorer::refresh()),
         "--unregister-menu" => Some(explorer::unregister(true)),
         _ => None,
     };
@@ -63,6 +64,7 @@ fn main() -> eframe::Result<()> {
         args.clear();
     }
     update::clean_up(updated);
+    std::thread::spawn(explorer::refresh);
     let from_menu = first == explorer::MENU_ARG;
     if from_menu {
         args.remove(0);
@@ -80,7 +82,7 @@ fn main() -> eframe::Result<()> {
     let start = app::Start { paths, from_menu, listener, updated };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("Smart Rename Studio")
+            .with_title("BS Rename Studio")
             .with_decorations(false) // see titlebar.rs
             .with_inner_size([1440.0, 900.0 + titlebar::HEIGHT])
             .with_min_inner_size([1100.0, 680.0 + titlebar::HEIGHT])
@@ -89,5 +91,5 @@ fn main() -> eframe::Result<()> {
         centered: true,
         ..Default::default()
     };
-    eframe::run_native("Smart Rename Studio", options, Box::new(|cc| Ok(Box::new(app::App::new(cc, start)))))
+    eframe::run_native("BS Rename Studio", options, Box::new(|cc| Ok(Box::new(app::App::new(cc, start)))))
 }

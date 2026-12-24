@@ -39,7 +39,7 @@ Mở PowerShell mới thì đặt lại PATH:
 $env:PATH = "$env:USERPROFILE\.cargo\bin;D:\DevTools\binutils;" + $env:PATH
 ```
 
-Kết quả là `target\release\SmartRenameStudio.exe`, khoảng 12 MB, và `target\release\srs.exe`. Bản release đã strip, dùng LTO thin và chạy không có cửa sổ console. Exe chỉ import DLL hệ thống (kernel32, user32, gdi32, opengl32, shell32, ole32…), nên sao chép sang máy khác là chạy được.
+Kết quả là `target\release\BSRenameStudio.exe`, khoảng 12 MB, và `target\release\srs.exe`. Bản release đã strip, dùng LTO thin và chạy không có cửa sổ console. Exe chỉ import DLL hệ thống (kernel32, user32, gdi32, opengl32, shell32, ole32…), nên sao chép sang máy khác là chạy được.
 
 ## 3. Kiểm thử tự động (`srs-core`)
 
@@ -111,7 +111,7 @@ $env:SRS_DATA_DIR = "$env:TEMP\srs-test"
 $env:SRS_OPEN     = "D:\SRS-Demo\Ảnh Huế"
 $env:SRS_SHOT_DIR = "$env:TEMP\srs-shots"
 $env:SRS_SHOTS    = "quickdemo,review,run,history,histundo,confirm,history"
-.\target\release\SmartRenameStudio.exe
+.\target\release\BSRenameStudio.exe
 ```
 
 Sau khi chạy, kiểm tra trên đĩa rằng tên file đã về như cũ. Kịch bản này đã được dùng để kiểm thử mọi màn hình ở cả giao diện sáng, tối và tiếng Anh. Nó cũng đã dùng để chạy thật các luồng sau:
@@ -130,12 +130,12 @@ Chạy trong PowerShell. Chỉ dừng đúng tiến trình mà kịch bản đã
 $d = "D:\SRS-Test"   # thư mục có nhiều file IMG_*.txt (vd 20.000 file)
 $env:SRS_DATA_DIR = "$env:TEMP\srs-kill"; $env:SRS_OPEN = $d
 $env:SRS_SHOT_DIR = "$env:TEMP\srs-kill\a"; $env:SRS_SHOTS = "quickdemo,runlive,history"
-$p = Start-Process .\target\release\SmartRenameStudio.exe -PassThru
+$p = Start-Process .\target\release\BSRenameStudio.exe -PassThru
 while (-not (Test-Path "$env:SRS_SHOT_DIR\01-runlive.png")) { Start-Sleep -Milliseconds 200 }
 Start-Sleep 2; Stop-Process -Id $p.Id -Force          # tắt ngang giữa lúc đổi tên
 Remove-Item Env:SRS_OPEN; $env:SRS_SHOT_DIR = "$env:TEMP\srs-kill\b"
 $env:SRS_SHOTS = "history,selint,inspect,reconcile,histresume,confirm,close,history,selroot"
-Start-Process .\target\release\SmartRenameStudio.exe -Wait
+Start-Process .\target\release\BSRenameStudio.exe -Wait
 ```
 
 Sau đó đếm file trên đĩa: toàn bộ phải ở tên mới và không còn file `.srs-stage-*`. Chạy thêm `history,selroot,histundo,confirm` để hoàn tác cả chuỗi, rồi kiểm tra lại rằng toàn bộ đã về tên cũ.
@@ -183,7 +183,7 @@ Cột GUI ghi **tay** là đã chạy thật bằng chuột và bàn phím trên
 
 ## 7. Kiểm thử bằng thao tác thật (chuột, bàn phím, hộp thoại Windows)
 
-Kịch bản ở mục 4 gọi thẳng hàm của app, nên không chạm tới kéo thả, hộp thoại Windows hay việc bấm vào từng nút. Phần này được thử bằng thao tác thật trên `target\release\SmartRenameStudio.exe`, với `SRS_DATA_DIR` trỏ tới thư mục thử để không đụng dữ liệu thật.
+Kịch bản ở mục 4 gọi thẳng hàm của app, nên không chạm tới kéo thả, hộp thoại Windows hay việc bấm vào từng nút. Phần này được thử bằng thao tác thật trên `target\release\BSRenameStudio.exe`, với `SRS_DATA_DIR` trỏ tới thư mục thử để không đụng dữ liệu thật.
 
 **Chuẩn bị**
 
@@ -219,7 +219,7 @@ Official builds come from GitHub Actions, not from a development machine.
 | Toolchain | `x86_64-pc-windows-gnu` or `-msvc` | `x86_64-pc-windows-msvc` |
 | C runtime | – | Linked statically (`.cargo/config.toml`), so no Visual C++ redistributable is needed |
 | Icon and version in the exe | Only with `-msvc` | Yes (`crates/srs-app/build.rs`) |
-| Installer | Optional, with Inno Setup 6 | `installer/SmartRenameStudio.iss` |
+| Installer | Optional, with Inno Setup 6 | `installer/BSRenameStudio.iss` |
 
 `.github/workflows/ci.yml` runs on every push: tests, clippy, a package job that builds the programs
 and the installer, a job that signs them with a throwaway certificate and checks the signatures, and
@@ -232,7 +232,8 @@ and the installer, a job that signs them with a throwaway certificate and checks
 5. install silently in Vietnamese, with the Explorer menu and the PATH entry, open a `.srsw` through its file association, rename;
 6. run the menu entry on 100 files through the Windows shell, check that one window lists all 100;
 7. update the portable and the installed app from a stand-in for GitHub, check that the new files are in place, the app is open again and the Explorer menu is kept;
-8. uninstall, check that the program, the association, the menu and the PATH entry are gone and the journals are not.
+8. uninstall, check that the program, the association, the menu and the PATH entry are gone and the journals are not;
+9. let the real v0.1.0, still called Smart Rename Studio, update itself to this version, portable and installed: one program, one shortcut, one entry in *Installed apps*, all with the new name.
 
 The runner has no GPU, so the test uses Mesa's software OpenGL. It is not shipped. The window
 pictures are kept as the `screenshots` artifact of each run.

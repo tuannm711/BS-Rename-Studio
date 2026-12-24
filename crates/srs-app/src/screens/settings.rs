@@ -229,9 +229,9 @@ impl App {
                     ui.horizontal(|ui| {
                         let (r, _) = ui.allocate_exact_size(vec2(36.0, 36.0), Sense::hover());
                         ui.painter().rect_filled(r, CornerRadius::same(10), p.accent);
-                        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "SR", egui::FontId::new(14.0, theme::bold()), Color32::WHITE);
+                        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "BS", egui::FontId::new(14.0, theme::bold()), Color32::WHITE);
                         ui.vertical(|ui| {
-                            ui.label(theme::semi(format!("Smart Rename Studio {}", env!("CARGO_PKG_VERSION"))));
+                            ui.label(theme::semi(format!("BS Rename Studio {}", env!("CARGO_PKG_VERSION"))));
                             ui.label(theme::muted(tr("Viết bằng Rust · egui. Dữ liệu lưu tại %APPDATA%\\SmartRename.", "Built with Rust · egui. Data lives in %APPDATA%\\SmartRename.")));
                         });
                     });

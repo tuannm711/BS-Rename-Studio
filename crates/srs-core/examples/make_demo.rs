@@ -1,4 +1,4 @@
-//! Creates a demo folder with realistic files for trying Smart Rename Studio:
+//! Creates a demo folder with realistic files for trying BS Rename Studio:
 //!   cargo run -p srs-core --example make_demo -- <target folder>
 //! JPEGs carry real EXIF (date taken, camera), plus text files, a CSV mapping
 //! table and names that exercise Unicode and case-only changes.

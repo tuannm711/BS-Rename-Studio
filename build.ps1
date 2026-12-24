@@ -1,4 +1,4 @@
-# Build Smart Rename Studio (release) and run all checks.
+# Build BS Rename Studio (release) and run all checks.
 #   .\build.ps1            test + clippy + release build
 #   .\build.ps1 -Fast      release build only
 param([switch]$Fast)
@@ -27,7 +27,7 @@ if (-not $Fast) {
 cargo build --release -p srs-app -p srs-cli --locked
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 
-foreach ($name in 'SmartRenameStudio.exe', 'srs.exe') {
+foreach ($name in 'BSRenameStudio.exe', 'srs.exe') {
     $exe = Join-Path $PSScriptRoot "target\release\$name"
     Write-Host "OK: $exe ($([math]::Round((Get-Item $exe).Length / 1MB, 1)) MB)"
 }

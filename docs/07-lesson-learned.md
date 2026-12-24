@@ -284,3 +284,8 @@ New entries are in English (project rule 2).
 - **Problem:** the trial of the update ended with the old version: the plan had taken its last picture during the download and then closed the app.
 - **Fix:** `update` as the last step takes no picture before it is done.
 - **Lesson:** try an update with a slow server as well. With a fast one everything was over before the picture was due, and the test passed by luck.
+
+### L-51 · Renaming an app that updates itself
+- **Problem:** v0.1.0 looks for updates under the old repository address and for files with the old name. Simply renaming everything would have left every v0.1.0 without updates, with an Explorer menu and a desktop icon that point to a deleted program.
+- **Fix:** releases also carry the files under the old name (`UPD-8`), the installer replaces the old program, shortcuts and menu entry, and `smoke.ps1` lets the real v0.1.0 update itself.
+- **Lesson:** before renaming, list what copies already out there read: addresses, file names, registry, folders. Test with the version that was really released, not with today's code.

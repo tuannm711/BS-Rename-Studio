@@ -16,8 +16,8 @@ use std::sync::Arc;
 /// First argument of the copy that is started after an update, optionally
 /// followed by the id of the process it replaces.
 pub const ARG: &str = "--after-update";
-pub const PAGE: &str = "https://github.com/tuannm711/SmartRenameStudio/releases";
-const LATEST: &str = "https://api.github.com/repos/tuannm711/SmartRenameStudio/releases/latest";
+pub const PAGE: &str = "https://github.com/tuannm711/BS-Rename-Studio/releases";
+const LATEST: &str = "https://api.github.com/repos/tuannm711/BS-Rename-Studio/releases/latest";
 const SUMS: &str = "SHA256SUMS.txt";
 /// Where Windows notes what the installer put where; the id is `AppId` in the .iss file.
 const UNINSTALL: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{7C1B4E0A-6E0B-4C0E-9B52-3B0C4B1D9A61}_is1";
@@ -96,7 +96,7 @@ enum Kind {
 
 impl Kind {
     fn file(self, v: Version) -> String {
-        format!("SmartRenameStudio-{v}-{}.exe", if self == Kind::Installed { "setup" } else { "portable" })
+        format!("BSRenameStudio-{v}-{}.exe", if self == Kind::Installed { "setup" } else { "portable" })
     }
 
     /// Installed when `exe` is in the folder the installer used (`location`).
@@ -267,7 +267,8 @@ fn remove_leftovers(exe: &Path, setups: &Path) -> bool {
     let _ = std::fs::remove_file(beside(exe, ".srs-old"));
     for f in std::fs::read_dir(setups).into_iter().flatten().flatten() {
         let name = f.file_name().to_string_lossy().into_owned();
-        if name.starts_with("SmartRenameStudio-") && name.ends_with("-setup.exe") {
+        // the second name: downloaded by v0.1.0
+        if (name.starts_with("BSRenameStudio-") || name.starts_with("SmartRenameStudio-")) && name.ends_with("-setup.exe") {
             let _ = std::fs::remove_file(f.path());
         }
     }
@@ -415,7 +416,7 @@ mod net {
     pub fn get(url: &str, l: Limits) -> Result<Vec<u8>, HttpError> {
         let (secure, host, port, path) = split(url).ok_or_else(|| HttpError::Other(format!("bad address: {url}")))?;
         unsafe {
-            let session = opened(WinHttpOpen(wide("SmartRenameStudio").as_ptr(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, null(), null(), 0))?;
+            let session = opened(WinHttpOpen(wide("BSRenameStudio").as_ptr(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, null(), null(), 0))?;
             ok(WinHttpSetTimeouts(session.0, 10_000, 10_000, 15_000, 30_000))?;
             let server = opened(WinHttpConnect(session.0, wide(host).as_ptr(), port, 0))?;
             let request = opened(WinHttpOpenRequest(server.0, wide("GET").as_ptr(), wide(path).as_ptr(), null(), null(), null(), if secure { WINHTTP_FLAG_SECURE } else { 0 }))?;
@@ -494,7 +495,7 @@ mod tests {
         }
         assert!(Version(0, 10, 0) > Version(0, 9, 9), "numbers, not text");
         let answer = |tag: &str, files: &[&str]| serde_json::json!({ "tag_name": tag, "assets": files.iter().map(|f| serde_json::json!({ "name": f })).collect::<Vec<_>>() }).to_string();
-        let files = ["SmartRenameStudio-0.2.0-setup.exe", "SmartRenameStudio-0.2.0-portable.exe", "SHA256SUMS.txt"];
+        let files = ["BSRenameStudio-0.2.0-setup.exe", "BSRenameStudio-0.2.0-portable.exe", "SHA256SUMS.txt"];
         let ask = |tag, files: &[&str], current| newer(answer(tag, files).as_bytes(), current).unwrap();
         assert_eq!(ask("v0.2.0", &files, Version(0, 1, 9)), Some(V));
         assert_eq!(ask("v0.2.0", &files, V), None);
@@ -521,19 +522,19 @@ mod tests {
         assert_eq!(source(Some("http://127.0.0.1:8000")).latest, "http://127.0.0.1:8000/latest");
         for other in [None, Some("https://example.com"), Some("http://127.0.0.1.example.com:80")] {
             let s = source(other);
-            assert!(s.latest == LATEST && s.files.starts_with("https://github.com/tuannm711/SmartRenameStudio/"), "{other:?}");
+            assert!(s.latest == LATEST && s.files.starts_with("https://github.com/tuannm711/BS-Rename-Studio/"), "{other:?}");
         }
     }
 
     #[cfg(windows)]
     #[test]
     fn a_portable_copy_is_told_from_the_installed_one() {
-        let exe = Path::new(r"C:\Users\Tuấn\Programs\Smart Rename Studio\SmartRenameStudio.exe");
-        assert_eq!(Kind::of(exe, Some(r"c:\users\tuấn\Programs\Smart Rename Studio\")), Kind::Installed);
+        let exe = Path::new(r"C:\Users\Tuấn\Programs\BS Rename Studio\BSRenameStudio.exe");
+        assert_eq!(Kind::of(exe, Some(r"c:\users\tuấn\Programs\BS Rename Studio\")), Kind::Installed);
         assert_eq!(Kind::of(exe, Some(r"C:\Users\Tuấn\Programs\")), Kind::Portable);
         assert_eq!(Kind::of(exe, None), Kind::Portable);
         // The installer and this file must agree on the id.
-        let iss = include_str!("../../../installer/SmartRenameStudio.iss");
+        let iss = include_str!("../../../installer/BSRenameStudio.iss");
         let id = iss.split("AppId={").nth(1).unwrap().split('}').next().unwrap();
         assert!(UNINSTALL.ends_with(&format!("{id}}}_is1")), "{id}");
     }
@@ -565,7 +566,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let dir = d.path().join("update");
         std::fs::create_dir(&dir).unwrap();
-        for f in ["SmartRenameStudio-0.2.0-setup.exe", "mine.txt"] {
+        for f in ["BSRenameStudio-0.2.0-setup.exe", "SmartRenameStudio-0.2.0-setup.exe", "mine.txt"] {
             std::fs::write(dir.join(f), "x").unwrap();
         }
         assert!(!remove_leftovers(&d.path().join("app.exe"), &dir));

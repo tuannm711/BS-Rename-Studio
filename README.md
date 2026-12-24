@@ -1,10 +1,10 @@
-# Smart Rename Studio
+# BS Rename Studio
 
-[![CI](https://github.com/tuannm711/SmartRenameStudio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tuannm711/SmartRenameStudio/actions/workflows/ci.yml)
+[![CI](https://github.com/tuannm711/BS-Rename-Studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tuannm711/BS-Rename-Studio/actions/workflows/ci.yml)
 
 Phần mềm đổi tên file hàng loạt cho Windows, an toàn trước hết: **không bao giờ ghi đè**, mọi lần chạy đều được **ghi nhật ký** và **hoàn tác được**.
 
-Đây là bản viết lại hoàn toàn bằng **Rust** của Smart Rename Studio v3.19 (C#/WPF). Bản phát hành công khai đầu tiên là **v0.1.0**; trong tài liệu 01–09, bản này mang tên làm việc “4.0”. Giao diện được thiết kế trên **Figma** trước, rồi dựng bằng **egui**.
+Đây là bản viết lại hoàn toàn bằng **Rust** của Smart Rename Studio v3.19 (C#/WPF). Bản phát hành công khai đầu tiên là **v0.1.0**; trong tài liệu 01–09, bản này mang tên làm việc “4.0”. Đến hết v0.1.0, ứng dụng có tên là *Smart Rename Studio*. Giao diện được thiết kế trên **Figma** trước, rồi dựng bằng **egui**.
 
 ![Đổi tên nhanh](docs/images/01-doi-ten-nhanh.png)
 
@@ -27,7 +27,7 @@ Phần mềm đổi tên file hàng loạt cho Windows, an toàn trước hết:
 
 ## Tải về
 
-Lấy ở trang [Releases](https://github.com/tuannm711/SmartRenameStudio/releases): bộ cài `…-setup.exe` (tiếng Việt/English, không cần quyền admin, gồm cả dòng lệnh), `…-portable.exe` (chạy ngay, không cần cài) hoặc `srs-….exe` (chỉ dòng lệnh). File chưa có chữ ký số nên Windows SmartScreen có thể cảnh báo ở lần chạy đầu; hãy đối chiếu mã trong `SHA256SUMS.txt`.
+Lấy ở trang [Releases](https://github.com/tuannm711/BS-Rename-Studio/releases): bộ cài `…-setup.exe` (tiếng Việt/English, không cần quyền admin, gồm cả dòng lệnh), `…-portable.exe` (chạy ngay, không cần cài) hoặc `srs-….exe` (chỉ dòng lệnh). File chưa có chữ ký số nên Windows SmartScreen có thể cảnh báo ở lần chạy đầu; hãy đối chiếu mã trong `SHA256SUMS.txt`.
 
 ## Build từ mã nguồn
 
@@ -35,7 +35,7 @@ Lấy ở trang [Releases](https://github.com/tuannm711/SmartRenameStudio/releas
 # Build bản phát hành (cần Rust — xem docs/05-xay-dung-va-kiem-thu.md)
 .\build.ps1
 # Chạy
-.\target\release\SmartRenameStudio.exe
+.\target\release\BSRenameStudio.exe
 ```
 
 File chạy là **một file exe duy nhất** (~12 MB), chỉ dùng DLL có sẵn của Windows, không cần cài đặt. Dữ liệu (cài đặt, bộ mẫu, nhật ký) lưu tại `%APPDATA%\SmartRename`.
