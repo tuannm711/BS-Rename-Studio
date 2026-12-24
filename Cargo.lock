@@ -2771,7 +2771,7 @@ dependencies = [
 
 [[package]]
 name = "srs-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "eframe",
@@ -2789,7 +2789,7 @@ dependencies = [
 
 [[package]]
 name = "srs-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ctrlc",
  "serde_json",
@@ -2800,7 +2800,7 @@ dependencies = [
 
 [[package]]
 name = "srs-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "calamine",
  "chrono",

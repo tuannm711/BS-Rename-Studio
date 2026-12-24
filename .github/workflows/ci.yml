@@ -106,11 +106,20 @@ jobs:
           if ((Get-FileHash mesa.7z).Hash -ne 'ADBB439C1BF833A1E24A735A6DEA3C3CEAF8459DFDDD811A12F5AA5C832AD3FE') { throw 'unexpected Mesa archive' }
           7z l mesa.7z x64/*.dll
           7z e mesa.7z -omesa x64/opengl32.dll x64/libgallium_wgl.dll x64/libglapi.dll -y | Out-Null
+      - name: The release from before the app was renamed
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory old | Out-Null
+          $sums = @{ setup = '7972DAB45236F07A5CDA5360F07C4B665C3A42A97A5647224CD1252E8E707261'; portable = 'A6EF57BF7F0C029A6FC4205AC3CFE5B05E56B62D7BFC178AF06FE743156B275F' }
+          foreach ($kind in $sums.Keys) {
+            curl.exe -fsSL --retry 3 -o "old/$kind.exe" "https://github.com/tuannm711/BS-Rename-Studio/releases/download/v0.1.0/SmartRenameStudio-0.1.0-$kind.exe"
+            if ((Get-FileHash "old/$kind.exe").Hash -ne $sums[$kind]) { throw "unexpected $kind of v0.1.0" }
+          }
       - name: Smoke test
         shell: pwsh
         env:
           GALLIUM_DRIVER: llvmpipe
-        run: ./scripts/smoke.ps1 -Dist dist -MakeDemo tools/make_demo.exe -OpenGL mesa -Shots shots
+        run: ./scripts/smoke.ps1 -Dist dist -MakeDemo tools/make_demo.exe -OpenGL mesa -Old old -Shots shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -132,7 +141,7 @@ jobs:
       - shell: pwsh
         run: |
           New-Item -ItemType Directory target\release | Out-Null
-          Copy-Item built\*-portable.exe target\release\SmartRenameStudio.exe
+          Copy-Item built\BSRenameStudio-*-portable.exe target\release\BSRenameStudio.exe
           Copy-Item built\srs-*.exe target\release\srs.exe
           Copy-Item built\THIRD-PARTY-LICENSES.txt target\release
           $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=SRS signing test' -CertStoreLocation Cert:\CurrentUser\My
@@ -143,10 +152,10 @@ jobs:
           $env:SIGN_PFX_BASE64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes('test.pfx'))
           ./scripts/package.ps1 -Sign
           # the uninstaller is signed too
-          $setup = (Resolve-Path dist\*-setup.exe).Path
+          $setup = (Resolve-Path dist\BSRenameStudio-*-setup.exe).Path
           Start-Process $setup -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER' -Wait
-          $app = Join-Path $env:LOCALAPPDATA 'Programs\Smart Rename Studio'
-          foreach ($f in 'SmartRenameStudio.exe', 'srs.exe', 'unins000.exe') {
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\BS Rename Studio'
+          foreach ($f in 'BSRenameStudio.exe', 'srs.exe', 'unins000.exe') {
             $s = Get-AuthenticodeSignature (Join-Path $app $f)
             if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Thumbprint -ne $cert.Thumbprint) { throw "$f as installed: $($s.Status)" }
           }

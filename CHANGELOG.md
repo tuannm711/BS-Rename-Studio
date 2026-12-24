@@ -3,6 +3,20 @@
 Versions follow [Semantic Versioning](https://semver.org). The release workflow publishes the
 section of the tagged version as the release notes.
 
+## [0.1.1] - 2026-12-24
+
+### Changed
+
+- The app is now called **BS Rename Studio** (it was Smart Rename Studio), and lives at
+  [github.com/tuannm711/BS-Rename-Studio](https://github.com/tuannm711/BS-Rename-Studio). The program file is
+  `BSRenameStudio.exe`. *Update* in v0.1.0 brings you here; settings, presets, workspaces, undo history and the
+  command `srs` stay as they are. A shortcut pinned to the taskbar has to be pinned again.
+
+### Downloads
+
+- `BSRenameStudio-0.1.1-setup.exe` (installer) or `BSRenameStudio-0.1.1-portable.exe` (one file, no installation).
+- The two files named `SmartRenameStudio-…` are the same programs; they are there so that v0.1.0 can update itself.
+
 ## [0.1.0] - 2026-12-23
 
 First public release: a batch file renamer for Windows 10/11 (64-bit) that never overwrites a file

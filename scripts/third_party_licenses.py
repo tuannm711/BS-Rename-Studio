@@ -61,7 +61,7 @@ def texts(package):
 def main():
     packages = linked_packages()
     by_text = {}
-    out = ["Smart Rename Studio includes the following third-party libraries and fonts.", ""]
+    out = ["BS Rename Studio includes the following third-party libraries and fonts.", ""]
     for p in packages:
         out.append(f"{p['name']} {p['version']}  |  {p['license']}  |  {p['repository'] or ''}".rstrip(" |"))
         for t in texts(p):

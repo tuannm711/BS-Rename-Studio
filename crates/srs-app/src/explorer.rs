@@ -1,11 +1,15 @@
-//! The "Rename with Smart Rename Studio" entry in the Explorer menu.
+//! The "Rename with BS Rename Studio" entry in the Explorer menu.
 //!
 //! Registered for the current user only, for files and folders. The installer, the
 //! Settings screen and the uninstaller all go through the functions here.
 
 use std::path::{Path, PathBuf};
 
-pub const LABELS: (&str, &str) = ("Đổi tên bằng Smart Rename Studio", "Rename with Smart Rename Studio");
+pub const LABELS: (&str, &str) = ("Đổi tên bằng BS Rename Studio", "Rename with BS Rename Studio");
+
+/// What the program file was called up to v0.1.0, when the app was "Smart Rename Studio".
+#[cfg_attr(not(windows), allow(dead_code))]
+const OLD_EXE: &str = "SmartRenameStudio.exe";
 
 /// Tells an Explorer launch from any other.
 pub const MENU_ARG: &str = "--menu";
@@ -42,12 +46,15 @@ mod reg {
     pub fn register(_english: bool) -> Result<(), String> {
         Err("Windows only".into())
     }
+    pub fn refresh() -> Result<(), String> {
+        Ok(())
+    }
     pub fn unregister(_only_mine: bool) -> Result<(), String> {
         Err("Windows only".into())
     }
 }
 
-pub use reg::{read, register, state, unregister};
+pub use reg::{read, refresh, register, state, unregister};
 
 #[cfg(windows)]
 mod reg {
@@ -61,6 +68,8 @@ mod reg {
     const CLASSES: &str = r"Software\Classes";
     /// All files, and folders.
     const KINDS: [&str; 2] = ["*", "Directory"];
+    /// Never shown. It keeps its first name, so that an update replaces the entry
+    /// of an older version instead of adding a second one.
     const VERB: &str = r"shell\SmartRenameStudio";
 
     fn wide(s: impl AsRef<OsStr>) -> Vec<u16> {
@@ -127,6 +136,17 @@ mod reg {
         Ok(())
     }
 
+    /// The language of an entry of this copy that still has the old name of the app
+    /// or of its program file; `None` when there is nothing to renew.
+    fn outdated_in(classes: &str, exe: &Path) -> Option<bool> {
+        let key = format!(r"{classes}\{}\{VERB}", KINDS[0]);
+        let label = get(&key)?;
+        let found = program(&get(&format!(r"{key}\command"))?)?;
+        let is = |p: &Path| srs_core::names::fold_path(&found) == srs_core::names::fold_path(p);
+        let old = if is(exe) { label != LABELS.0 && label != LABELS.1 } else { is(&exe.with_file_name(OLD_EXE)) && !found.exists() };
+        old.then(|| label.starts_with("Rename"))
+    }
+
     fn unregister_in(classes: &str) -> Result<(), String> {
         KINDS.iter().try_for_each(|k| delete(&format!(r"{classes}\{k}\{VERB}")))
     }
@@ -149,6 +169,14 @@ mod reg {
         Ok(())
     }
 
+    /// Renew an entry that an older version of this copy made.
+    pub fn refresh() -> Result<(), String> {
+        match outdated_in(CLASSES, &exe()?) {
+            Some(english) => register(english),
+            None => Ok(()),
+        }
+    }
+
     /// Remove the entry; with `only_mine`, keep one that starts another copy that still exists.
     pub fn unregister(only_mine: bool) -> Result<(), String> {
         if only_mine && matches!(state(), State::Elsewhere(p) if p.is_file()) {
@@ -166,13 +194,13 @@ mod reg {
         #[test]
         fn registers_repairs_and_removes_itself() {
             let root = format!(r"Software\SrsTest-{}", std::process::id());
-            let (a, b) = (Path::new(r"C:\Ứng dụng\SmartRenameStudio.exe"), Path::new(r"D:\srs.exe"));
+            let (a, b) = (Path::new(r"C:\Ứng dụng\BSRenameStudio.exe"), Path::new(r"D:\srs.exe"));
             assert_eq!(state_in(&root, a), State::Off);
             unregister_in(&root).unwrap();
             register_in(&root, a, false).unwrap();
             assert_eq!(state_in(&root, a), State::On);
             assert_eq!(get(&format!(r"{root}\*\{VERB}")).as_deref(), Some(LABELS.0));
-            assert_eq!(get(&format!(r"{root}\Directory\{VERB}\command")).as_deref(), Some(r#""C:\Ứng dụng\SmartRenameStudio.exe" --menu "%1""#));
+            assert_eq!(get(&format!(r"{root}\Directory\{VERB}\command")).as_deref(), Some(r#""C:\Ứng dụng\BSRenameStudio.exe" --menu "%1""#));
             assert_eq!(state_in(&root, b), State::Elsewhere(a.into()));
             register_in(&root, b, true).unwrap();
             assert_eq!(state_in(&root, b), State::On);
@@ -180,6 +208,31 @@ mod reg {
             assert!(matches!(state_in(&root, b), State::Elsewhere(_)), "half an entry needs a repair");
             unregister_in(&root).unwrap();
             assert_eq!(state_in(&root, b), State::Off);
+            delete(&root).unwrap();
+        }
+
+        #[test]
+        fn an_entry_of_the_old_name_is_renewed_in_its_language() {
+            let root = format!(r"Software\SrsTest-old-{}", std::process::id());
+            let d = std::env::temp_dir().join(format!("srs-old-{}", std::process::id()));
+            std::fs::create_dir_all(&d).unwrap();
+            let (new, old) = (d.join("BSRenameStudio.exe"), d.join(OLD_EXE));
+            let label = |l| set(&format!(r"{root}\*\{VERB}"), &[("", l)]).unwrap();
+            assert_eq!(outdated_in(&root, &new), None, "no entry");
+            // installed: the program file has a new name
+            register_in(&root, &old, true).unwrap();
+            label("Rename with Smart Rename Studio");
+            assert_eq!(outdated_in(&root, &new), Some(true));
+            // portable: the file keeps its name, only the text is old
+            label("Đổi tên bằng Smart Rename Studio");
+            assert_eq!(outdated_in(&root, &old), Some(false));
+            // an old copy that is still there keeps its entry
+            std::fs::write(&old, "").unwrap();
+            assert_eq!(outdated_in(&root, &new), None);
+            std::fs::remove_dir_all(&d).unwrap();
+            register_in(&root, &new, false).unwrap();
+            assert_eq!(outdated_in(&root, &new), None, "up to date");
+            assert_eq!(outdated_in(&root, Path::new(r"D:\other\BSRenameStudio.exe")), None, "another copy");
             delete(&root).unwrap();
         }
     }
@@ -191,9 +244,9 @@ mod tests {
 
     #[test]
     fn the_command_holds_the_program_and_one_path() {
-        let c = command(Path::new(r"C:\Program Files\S R S\SmartRenameStudio.exe"));
-        assert_eq!(c, r#""C:\Program Files\S R S\SmartRenameStudio.exe" --menu "%1""#);
-        assert_eq!(program(&c), Some(PathBuf::from(r"C:\Program Files\S R S\SmartRenameStudio.exe")));
+        let c = command(Path::new(r"C:\Program Files\S R S\BSRenameStudio.exe"));
+        assert_eq!(c, r#""C:\Program Files\S R S\BSRenameStudio.exe" --menu "%1""#);
+        assert_eq!(program(&c), Some(PathBuf::from(r"C:\Program Files\S R S\BSRenameStudio.exe")));
         assert_eq!(program("nonsense"), None);
     }
 }

@@ -1,7 +1,10 @@
 # Project rules
 
-Smart Rename Studio: a Windows batch file renamer in Rust. `crates/srs-core` is the engine
+BS Rename Studio: a Windows batch file renamer in Rust. `crates/srs-core` is the engine
 (no UI), `crates/srs-app` is the egui app. `src_v3.19/` is the old C# source, for reference only.
+
+The app was called Smart Rename Studio up to v0.1.0. What keeps old names on purpose, and must not be
+"cleaned up": [docs/10-spec.md §1.1](docs/10-spec.md).
 
 ## Workflow (set by the project owner)
 
