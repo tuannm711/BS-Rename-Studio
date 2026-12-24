@@ -1,4 +1,4 @@
-//! `srs`: Smart Rename Studio from the command line.
+//! `srs`: BS Rename Studio from the command line.
 //!
 //! A thin front end over `srs-core`: the same settings, presets, preview, safety
 //! checks and journals as the app. Results go to stdout, messages to stderr.
@@ -84,7 +84,7 @@ fn message(t: &Text) -> Value {
 }
 
 const HELP_VI: &str = "\
-Smart Rename Studio — dòng lệnh
+BS Rename Studio — dòng lệnh
 
   srs preview (--workspace FILE | --preset ID|FILE --input PATH…) [--json]
   srs rename  (--workspace FILE | --preset ID|FILE --input PATH…) [--yes] [--skip-errors] [--json]
@@ -98,7 +98,7 @@ Smart Rename Studio — dòng lệnh
 Mã thoát: 0 xong · 1 không đổi gì vì có lỗi · 2 xong nhưng có file bị bỏ qua hoặc lỗi · 3 lần chạy khác đang giữ khoá";
 
 const HELP_EN: &str = "\
-Smart Rename Studio — command line
+BS Rename Studio — command line
 
   srs preview (--workspace FILE | --preset ID|FILE --input PATH…) [--json]
   srs rename  (--workspace FILE | --preset ID|FILE --input PATH…) [--yes] [--skip-errors] [--json]
@@ -492,8 +492,8 @@ fn undo(ui: &Ui, run_id: &str, yes: bool) -> i32 {
             cmd,
             REFUSED,
             text(
-                "Lần chạy bị gián đoạn. Mở Smart Rename Studio → Lịch sử & khôi phục để đối chiếu với ổ đĩa rồi hãy hoàn tác.",
-                "This run was interrupted. Open Smart Rename Studio → History & recovery and check the disk before undoing it.",
+                "Lần chạy bị gián đoạn. Mở BS Rename Studio → Lịch sử & khôi phục để đối chiếu với ổ đĩa rồi hãy hoàn tác.",
+                "This run was interrupted. Open BS Rename Studio → History & recovery and check the disk before undoing it.",
             ),
         );
     }

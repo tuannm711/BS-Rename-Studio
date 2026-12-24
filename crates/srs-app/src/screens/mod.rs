@@ -60,7 +60,7 @@ impl App {
                         }
                     }
                     if ui.add(theme::icon_text(ic::OPEN, tr("Mở workspace", "Open workspace"))).clicked() {
-                        if let Some(f) = self.file_dialog().add_filter("Smart Rename workspace", &["srsw"]).pick_file() {
+                        if let Some(f) = self.file_dialog().add_filter("BS Rename workspace", &["srsw"]).pick_file() {
                             self.open_workspace(&f);
                         }
                     }

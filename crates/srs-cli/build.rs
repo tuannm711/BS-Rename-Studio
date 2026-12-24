@@ -9,8 +9,8 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
         let mut res = winresource::WindowsResource::new();
         res.set_icon("../srs-app/assets/app.ico");
-        res.set("ProductName", "Smart Rename Studio");
-        res.set("FileDescription", "Smart Rename Studio (command line)");
+        res.set("ProductName", "BS Rename Studio");
+        res.set("FileDescription", "BS Rename Studio (command line)");
         res.set("OriginalFilename", "srs.exe");
         res.compile().expect("embedding the Windows resources failed");
     }

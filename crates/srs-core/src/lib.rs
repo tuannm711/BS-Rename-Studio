@@ -1,4 +1,4 @@
-//! Smart Rename Studio — core engine.
+//! BS Rename Studio — core engine.
 //!
 //! Everything that decides *what* a file will be called and *how* it is renamed
 //! lives here, with no UI dependency. The GUI (`srs-app`) and the tests call the

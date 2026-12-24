@@ -1,6 +1,6 @@
 # 10 · Overall specification
 
-What Smart Rename Studio v0.1.0 does, as requirements that can be built and checked. It turns the ideas in [09-huong-tiep-theo.md](09-huong-tiep-theo.md) into a
+What BS Rename Studio v0.1.0 does, as requirements that can be built and checked. It turns the ideas in [09-huong-tiep-theo.md](09-huong-tiep-theo.md) into a
 versioned plan; where the two differ, this document wins.
 
 - Written 23 December 2026. Re-planned the same day: the project owner decided to ship everything
@@ -15,6 +15,18 @@ versioned plan; where the two differ, this document wins.
 The Rust rewrite was called "4.0" during development, after the C# v3.19 it replaces. It was never
 published. The first public release is **v0.1.0**, and versions follow [SemVer](https://semver.org)
 from there. "4.0" in documents 01–09 means the code that became v0.1.0.
+
+The app was called **Smart Rename Studio** up to v0.1.0 and is **BS Rename Studio** since. These keep
+their first names, because installed copies, scripts or files depend on them:
+
+| Kept | Why |
+|---|---|
+| `%APPDATA%\SmartRename` | Holds the journals; a new folder would lose the undo of past runs |
+| `AppId` of the installer | Windows would install a second copy next to the old one |
+| `srs`, `.srsw`, `SRS_*` | Used in scripts, in saved workspaces and by CI |
+| Registry names and the pipe `SmartRenameStudio` | Never shown; an update replaces the entries of the old version |
+| Installation folder of an updated copy | PATH and shortcuts point to it; new installations use the new name |
+| Documents 01, 02, 06, 07, 09 and `src_v3.19/` | They describe the past |
 
 ### 1.2. Progress
 
@@ -178,7 +190,7 @@ undo with a foreign file in a created folder; a version 1 journal fixture; 20,00
 
 | ID | Requirement |
 |---|---|
-| `EXP-1` | Must add "Đổi tên bằng Smart Rename Studio" / "Rename with Smart Rename Studio" for files and folders under `HKCU\Software\Classes`. On Windows 11 it appears under *Show more options*; the top-level menu needs a packaged identity and is out of scope. |
+| `EXP-1` | Must add "Đổi tên bằng BS Rename Studio" / "Rename with BS Rename Studio" for files and folders under `HKCU\Software\Classes`. On Windows 11 it appears under *Show more options*; the top-level menu needs a packaged identity and is out of scope. |
 | `EXP-2` | Must be an installer task and a switch in Settings. The portable exe registers its current path, and Settings offers a repair if the exe has moved. |
 | `EXP-3` | Must open **one** window for a multi-file selection. Explorer starts one process per file: the first creates a named pipe and opens the window, later ones hand their path over through it and exit. Only one process can create the pipe, so it is the lock as well; no mutex is needed. |
 | `EXP-4` | Must limit the pipe to the current user and accept only paths, never commands. |
@@ -224,6 +236,7 @@ CI runs the registered entry on 100 files through the Windows shell.
 | `UPD-5` | Must not update while a run changes files, in any window or `srs`: the update takes the run lock and keeps it until the app has closed. |
 | `UPD-6` | Must update an installed copy with the installer (its choices stay as they are) and a portable copy by exchanging the exe, and open the new version. When something fails, the old version stays in place. |
 | `UPD-7` | Must have a switch in Settings that stops the check on start. |
+| `UPD-8` | Must publish the installer and the portable exe also as `SmartRenameStudio-X.Y.Z-setup.exe` and `-portable.exe`: v0.1.0 looks for these names. The repository's old address must stay free, because v0.1.0 relies on GitHub forwarding it. |
 
 What it protects against: a damaged or incomplete download. What it does **not** protect against: someone
 who can publish releases in this repository, because the sums come from the same place as the files.

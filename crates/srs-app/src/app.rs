@@ -806,7 +806,7 @@ impl App {
     pub fn save_workspace(&mut self, ask: bool) {
         let path = match (&self.ws.path, ask) {
             (Some(p), false) => Some(p.clone()),
-            _ => self.file_dialog().add_filter("Smart Rename workspace", &["srsw"]).set_file_name(format!("{}.srsw", self.ws.name)).save_file(),
+            _ => self.file_dialog().add_filter("BS Rename workspace", &["srsw"]).set_file_name(format!("{}.srsw", self.ws.name)).save_file(),
         };
         let Some(path) = path else { return };
         let mut w = self.workspace_file();
@@ -1553,10 +1553,10 @@ impl App {
                 ui.horizontal(|ui| {
                     let (r, _) = ui.allocate_exact_size(vec2(38.0, 38.0), Sense::hover());
                     ui.painter().rect_filled(r, CornerRadius::same(11), p.accent);
-                    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "SR", egui::FontId::new(15.0, theme::bold()), Color32::WHITE);
+                    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "BS", egui::FontId::new(15.0, theme::bold()), Color32::WHITE);
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = 0.0;
-                        ui.label(RichText::new("Smart Rename").family(theme::bold()).size(16.0).color(p.text));
+                        ui.label(RichText::new("BS Rename").family(theme::bold()).size(16.0).color(p.text));
                         ui.label(RichText::new(concat!("Studio · ", env!("CARGO_PKG_VERSION"))).size(12.0).color(p.text3));
                     });
                 });
@@ -1667,7 +1667,7 @@ impl App {
                             }
                             if ui.button(tr("Mở workspace…", "Open workspace…")).clicked() {
                                 ui.close_menu();
-                                if let Some(f) = self.file_dialog().add_filter("Smart Rename workspace", &["srsw"]).pick_file() {
+                                if let Some(f) = self.file_dialog().add_filter("BS Rename workspace", &["srsw"]).pick_file() {
                                     self.open_workspace(&f);
                                 }
                             }

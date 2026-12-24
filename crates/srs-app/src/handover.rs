@@ -134,6 +134,7 @@ mod win {
         unsafe { ProcessIdToSessionId(GetCurrentProcessId(), &mut session) };
         // Tests and trial runs with their own data folder get their own pipe.
         let own = std::env::var("SRS_DATA_DIR").map(|d| format!("-{:016x}", d.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3)))).unwrap_or_default();
+        // The name is shared with v0.1.0, from before the app was renamed.
         format!(r"\\.\pipe\SmartRenameStudio-{sid}-{session}{own}")
     }
 

@@ -4,7 +4,7 @@
 
 ## 1. Bắt đầu
 
-1. Mở `SmartRenameStudio.exe`.
+1. Mở `BSRenameStudio.exe`.
 2. Thêm file bằng một trong hai cách:
    - **kéo thả** thư mục hoặc file vào cửa sổ;
    - bấm **Thêm thư mục** / **Thêm file**.
@@ -138,7 +138,7 @@ anything else stays. Files move within one drive only, and folders themselves ar
 
 ## 12. Right-click menu in Explorer
 
-Select files or folders, right-click, then **Đổi tên bằng Smart Rename Studio** (on Windows 11 under
+Select files or folders, right-click, then **Đổi tên bằng BS Rename Studio** (on Windows 11 under
 *Show more options*). The whole selection opens in one window. If that window already holds work,
 the app asks: add the files, replace the list, or ignore them.
 
@@ -173,7 +173,7 @@ srs undo run-20261223-051303-908a --yes
 **Run it every night.** This files whatever arrived in the inbox at 22:00. Change the two paths:
 
 ```powershell
-$srs = "$env:LOCALAPPDATA\Programs\Smart Rename Studio\srs.exe"
+$srs = "$env:LOCALAPPDATA\Programs\BS Rename Studio\srs.exe"
 $job = New-ScheduledTaskAction -Execute $srs -Argument 'rename --preset sys.photo-folders --input "D:\Photos\Inbox" --yes --skip-errors'
 Register-ScheduledTask -TaskName 'File photos' -Action $job -Trigger (New-ScheduledTaskTrigger -Daily -At 22:00)
 ```

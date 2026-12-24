@@ -13,7 +13,7 @@ try {
     [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGN_PFX_BASE64))
     foreach ($f in $Files) {
         for ($try = 1; ; $try++) {
-            & $tool.FullName sign /q /f $pfx /p "$env:SIGN_PFX_PASSWORD" /fd sha256 /tr $server /td sha256 /d 'Smart Rename Studio' $f
+            & $tool.FullName sign /q /f $pfx /p "$env:SIGN_PFX_PASSWORD" /fd sha256 /tr $server /td sha256 /d 'BS Rename Studio' $f
             if ($LASTEXITCODE -eq 0) { break }
             if ($try -eq 4) { throw "could not sign $f" }
             Start-Sleep (5 * $try)   # timestamp servers are sometimes busy
